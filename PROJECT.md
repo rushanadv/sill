@@ -9,7 +9,7 @@ This is the overview: what Sill is, what works, how it is built and what is left
 
 Sill is a live-sky website. You open it and see the real sky over your city, then look at it from a cosy window or a garden, or see every satellite above you. You can do the same for any city on Earth, and invite up to seven friends to sit under the same sky.
 
-Behind that first page, "Explore the planet" ranks what is happening right now: aurora, rain, internet drops, electricity, air, flights and radio, all on one globe.
+From that first page, "The planet, live" opens rankings of what is happening right now: aurora, rain, internet drops, electricity, air, flights and radio, all on one globe.
 
 It was first called Aurora Window. It was renamed Sill, after the window sill you watch from.
 
@@ -47,7 +47,10 @@ Optional settings go in `.env.local` (copy `.env.example`): `WINDY_API_KEY` for 
 - **Satellites above you**: a live circle of every catalogued satellite above the horizon, also drawn over the globe. It opens a list.
 - **Space Station**: the next visible pass, when there is one.
 - **Find any city**, then make it yours or go back.
-- **Other windows, right now**: up to four places with aurora, snow, rain, a clear night or bright weather.
+- **Along the top**: Leave it on, Sit together and Share.
+- **Other windows**: up to six places with aurora, snow, rain, a clear night, bright weather or shooting stars.
+- **The planet, live**: all seven modes with their current answer. Each opens its own screen, and the Sill logo returns.
+- **Real camera**: a link beside the weather when a public camera is nearby.
 
 ### Garden and window
 
@@ -59,7 +62,7 @@ Optional settings go in `.env.local` (copy `.env.example`): `WINDY_API_KEY` for 
 - Synthesised sound that matches the weather, and lamps you can switch off.
 - Keys: `V` garden or window, `L` lights, `M` sound, `Esc` back.
 
-### Explore the planet
+### The planet, live
 
 | Mode | What it answers | Main sources |
 |---|---|---|
@@ -107,7 +110,7 @@ How data reaches the page:
 | `src/app` | Page, styles and API routes |
 | `src/components/App.tsx` | Ties the state together |
 | `src/components/Landing.tsx`, `Dome.tsx` | First page and satellite circle |
-| `src/components/Home.tsx` | Explore screen |
+| `src/components/Home.tsx` | Mode screens |
 | `src/components/Seat.tsx`, `RealWindow.tsx` | Controls while watching, real camera view |
 | `src/components/Flights.tsx`, `Radio.tsx`, `SatellitePanel.tsx`, `Ambient.tsx`, `Together.tsx` | One feature each |
 | `src/gl` | Globe, garden, interior, sky, weather, satellites, lanterns |
@@ -154,7 +157,7 @@ All on one Mac in Chrome, on 23 December 2026. Some measurements predate the lat
 | Type check and production build | Pass |
 | Frame rate, first page | 60 fps at 1440x900 and 390x844 |
 | Frame rate, garden and window with eight people | 60 fps |
-| Accessibility (axe) | No violations on the first page and Explore |
+| Accessibility (axe) | No violations on the first page and the Sky mode |
 | Reduced motion, no WebGL, location denied | Work |
 | Two browsers in a room | Within 0.1 s for place, hour and sitting down; 0.6 s at worst for changing mode |
 | Host closes the tab | Control passes after about 12 s |
@@ -171,7 +174,7 @@ Not checked: real phones, other browsers, rooms between different networks, Inte
 - **Satellite positions are estimates.** The orbits are a download of about 1 MB, made after the globe loads.
 - **The time zone guess is often the wrong city.** In India it is always Kolkata. Some zones have no match and open on the best aurora instead.
 - **Door pictures are drawings**, with five kinds of weather. Overcast is a greyed version.
-- **Explore is still crowded** compared with the first page.
+- **The mode screens are still crowded** compared with the first page.
 - **Radio and cameras come and go.** Being listed does not mean a station or camera works today.
 
 ## 8. Before a public launch
@@ -188,7 +191,7 @@ Not checked: real phones, other browsers, rooms between different networks, Inte
 
 - **Rooms:** kept in memory for now, by choice.
 - **Plane-spotting places:** five are drafted in [WATCH-PLACES.md](WATCH-PLACES.md). They stay hidden in the app until reviewed.
-- **Next design step:** tidy Explore to match the first page.
+- **Next design step:** tidy the mode screens to match the first page.
 
 ## 10. How it got here
 
@@ -202,4 +205,4 @@ Not checked: real phones, other browsers, rooms between different networks, Inte
 | Phase 5 | Flights |
 | Phase 6 | Share this sky and Sit together |
 | Rename | Aurora Window became Sill |
-| First page | Your city's sky first, everything else behind Explore |
+| First page | Your city's sky first, with every feature arranged around it |

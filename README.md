@@ -224,7 +224,7 @@ Unit tests: `npx tsx --test tests/together.test.ts`.
 
 ## The first page
 
-The first page shows one sky: the visitor's city. From there they can look out of the window, sit in the garden, or see the satellites above. "Other windows" lists up to four places where something is happening now. The seven modes, rankings and charts are behind "Explore the planet" (`#sky` and the other mode links). An empty address opens the first page.
+The first page shows one sky: the visitor's city. From there they can look out of the window, sit in the garden, or see the satellites above. Along the top are "Leave it on", "Sit together" and "Share". A shelf at the bottom has two rows: "Other windows", up to six places where something is happening now, and "The planet, live", the seven modes with their current answer. Choosing a mode opens its ranking and charts (`#sky` and the other mode links), and the Sill logo returns. An empty address opens the first page.
 
 The city starts as a guess from the browser's time zone, looked up in `src/data/zones.json` (`node scripts/zones.mjs` rebuilds it). It is labelled as a guess. Zones without a matching city open on tonight's best aurora. "Use my location" turns the position into the nearest city inside the browser, and only that city is kept, in local storage. Its rounded coordinates are sent to this site to read the weather, and they appear in the address once somebody sits down, because links have to work.
 
