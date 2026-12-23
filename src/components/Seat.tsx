@@ -3,6 +3,7 @@ import type { View } from '@/lib/types'
 import { ago, clock, deg, hourScore } from '@/lib/words'
 import { Night } from './Night'
 import type { Screens } from './App'
+import { CopyLink, Held } from './Together'
 export function Seat({
   sky,
   spot,
@@ -30,23 +31,32 @@ export function Seat({
   hour,
   meas,
   passSky,
-  setFlying,
+  land,
   fly,
   offset,
   forecast,
   cast,
   setHour,
   now,
+  together,
+  link,
+  mine,
 }: Screens['Seat']) {
+  const led = together.led,
+    alone = !together.state && !together.invite
   return (
     <>
       {sky && spot && (
         <section className="seat" aria-label={`Watching the sky over ${spot.name}`} inert={stage !== 'sky'}>
           <div className="seat-top">
-            <button className="plain" onClick={() => void leave()}>
-              <Arrow />
-              Back to the globe
-            </button>
+            {led ? (
+              <span />
+            ) : (
+              <button className="plain" onClick={() => void leave()}>
+                <Arrow />
+                Back to the globe
+              </button>
+            )}
             <div className="tools">
               {cam && (
                 <button
@@ -66,6 +76,12 @@ export function Seat({
               <button className="plain" aria-pressed={snd} onClick={toggleSound}>
                 {snd ? 'Sound on' : 'Sound off'}
               </button>
+              <CopyLink className="plain" link={() => link()} label="Share" />
+              {alone && (
+                <button className="plain" onClick={() => together.open(mine)}>
+                  Sit together
+                </button>
+              )}
               <div className="flip" role="group" aria-label="Where you are sitting" data-v={view}>
                 {(['garden', 'window'] as View[]).map((v) => (
                   <button key={v} aria-pressed={view === v} onClick={() => swap(v)}>
@@ -94,13 +110,14 @@ export function Seat({
               )}
               {pass && passSky && view === 'garden' && (
                 <p className="craft">
-                  <button onClick={() => (flying ? setFlying(false) : fly())}>
+                  <button disabled={led} onClick={() => (flying ? land() : fly())}>
                     {flying ? 'Back to now' : `Watch the Space Station at ${clock(pass.start, offset)}`}
                   </button>
                   {passHidden && !flying && <span>Cloud is likely to hide it.</span>}
                 </p>
               )}
             </div>
+            <Held on={led}>
             <Night
               hours={forecast?.hours ?? null}
               failed={cast === 'error'}
@@ -111,6 +128,7 @@ export function Seat({
               now={now}
               score={hourScore}
             />
+            </Held>
           </div>
         </section>
       )}

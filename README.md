@@ -80,7 +80,7 @@ ranking, timeline, globe drawing, facts and evidence. Labels and topics live in 
 
 src/lib/skyLink.ts reads and writes fragments. Old links such as #air still work. A selection can include a topic,
 place, garden or window and a UTC timestamp in milliseconds. The closest available forecast hour is used when
-restoring a forecast. Links contain the selected map coordinates and label. They do not archive old observations.
+restoring a forecast. "Share this sky" copies such a link and needs no backend. Links contain the selected map coordinates and label. They do not archive old observations.
 Run the link and ranking checks with `npx tsx --test tests/structure.test.ts`.
 
 ## Real window
@@ -201,4 +201,23 @@ Only the Flights screen drives rotation, one airport per ten minutes. Detailed s
 
 Two distinct descending fixes aligned with the same end and moving toward it count as one approach. A later go-around is possible. Only times and runway ends appear in the 24-hour log. Restarting the process clears observations. See [the five private review candidates](WATCH-PLACES.md) for airport credits and pin sources. Airport pages are linked as references only, with no automated downloads, republication rights or commercial use of their media assumed. The SFO pin credits OpenStreetMap contributors under ODbL.
 
-The optional local evaluation in `scripts/compare-approaches.ts` compares anonymous runway events with [OpenSky Network map states](https://openskynetwork.github.io/opensky-api/rest.html) for 30 minutes. [OpenSky terms](https://opensky-network.org/about/faq) restrict use. This is personal evaluation only. Obtain written authorization before commercial or operational use. Do not serve this data. A run uses 82 small-area calls from the anonymous 400-credit daily allowance and 82 adsb.lol calls. Do not repeat it on the same day or run it without checking both budgets. Both feeds use the same approach detector, so agreement tests coverage and timing, not independent confirmation of touchdown.
+The optional local evaluation in `scripts/compare-approaches.ts` compares anonymous runway events with [OpenSky Network map states](https://openskynetwork.github.io/opensky-api/rest.html) for 30 minutes. [OpenSky terms](https://opensky-network.org/about/faq) restrict use. This is personal evaluation only. Obtain written authorization before commercial or operational use. Do not serve this data. A run uses 82 small-area calls from the anonymous 400-credit daily allowance and 82 adsb.lol calls. Do not repeat it on the same day or run it without checking both budgets. Both feeds use the same approach detector, so agreement tests coverage and timing, not independent confirmation of touchdown. On 23 December 2026, over 30 minutes, 46 of the 47 approaches seen through OpenSky were also seen through adsb.lol: 20 of 21 at Heathrow and 26 of 26 at Frankfurt.
+
+## Sitting together
+
+"Sit together" opens a room for up to eight people. The invite is an ordinary sky link with `room=` and 128 random bits in the fragment, so the id never appears in a page address sent to a server. There are no accounts, names or chat. Anyone with the link can join. The city followed under "Near my city" is not sent to a room unless the host picks a place.
+
+The host's place, hour, replay, Space Station pass and radio station are shared. Everyone keeps their own view, camera direction, lights and sound. Meteors are drawn from the shared clock and the room id, so people watching at the same time see the same ones. Live radio can be several seconds apart. Rain, snow and aurora movement are drawn separately on each device.
+
+- `src/lib/together/protocol.ts` message shapes and checks. Unknown fields are refused, and links are rebuilt from their parsed parts.
+- `src/lib/together/room.ts` the rules, as plain functions on plain data.
+- `src/lib/together/store.ts` where rooms are kept: `RoomStore` has two methods, `change` and `watch`. `MemoryRooms` is the local version.
+- `src/app/api/room/route.ts` one POST route, with newline-delimited JSON for the live connection.
+- `src/lib/together/client.ts` joins, corrects the clock from the quickest of five round trips, and reconnects.
+- `src/components/useSharedScene.ts` moves a guest's page towards the host's scene.
+
+A dropped connection keeps its seat for 12 seconds. After that, or at once when the host presses Leave, control goes to whoever has been there longest. Empty rooms close after ten minutes. Messages are limited to 4 KB, with a burst of 25 and then 8 a second per person, and 30 rooms or joins per address per ten minutes. Address limits rely on the proxy in front setting `x-forwarded-for`.
+
+Rooms live in one server's memory, so they end when it restarts and do not work across several servers. That needs a shared service behind `RoomStore`, which has not been chosen. The host also has to allow responses that stay open.
+
+Unit tests: `npx tsx --test tests/together.test.ts`.

@@ -16,6 +16,10 @@ import { noiseTexture } from './noise'
 import { Precip } from './precip'
 import { SKY_BASE, SKY_UNIFORMS, SKY_VOLUME } from './sky.glsl'
 import { Stars } from './stars'
+import { Friends, alongBulbs } from './friends'
+import { rng } from './noise'
+import { timeNow } from '@/lib/clock'
+import type { Person } from '@/lib/together/protocol'
 
 const V3 = THREE.Vector3
 const { clamp, lerp, smoothstep: ss } = THREE.MathUtils
@@ -275,7 +279,7 @@ export class Engine {
   /** How many times faster than life meteors fall when the visitor came to see meteors. */
   speedup() { return this.mode === 'meteors' && this.meteorRate > 0.5 ? Math.max(1, Math.round(900 / this.meteorRate / 10) * 10) : 1 }
 
-  setCraft(at: ((ms: number) => { alt: number; az: number; lit: boolean }) | null, t = Date.now(), rate = 1) {
+  setCraft(at: ((ms: number) => { alt: number; az: number; lit: boolean }) | null, t = timeNow(), rate = 1) {
     this.craft = at ? { at, t, from: performance.now(), rate } : null
     if (rate === 1 && this.chase) { this.chase = false; this.look.tYaw = Math.round(this.look.tYaw / (2 * Math.PI)) * 2 * Math.PI; this.look.tPitch = this.homePitch(this.view) }
   }
@@ -483,8 +487,9 @@ export class Engine {
     this.applySky()
     // meteors at the true rate, unless the visitor came for the shower
     const perHour = this.meteorRate * this.speedup()
-    this.meteorClock -= dt * (perHour / 3600)
-    if (this.meteorClock <= 0) {
+    if (this.shared !== null) this.sharedMeteors(perHour)
+    else this.meteorClock -= dt * (perHour / 3600)
+    if (this.shared === null && this.meteorClock <= 0) {
       if (perHour > 0.2) this.fireMeteor()
       this.meteorClock = -Math.log(1 - Math.random() * 0.9)
     }
@@ -512,6 +517,14 @@ export class Engine {
     this.flights.frame(cam,this.facing,this.reduced)
     this.satellites.frame(cam,this.facing,dt,!inside&&this.cur.sunAlt < -6)
     const G = this.garden
+    if (this.people.length && !this.friends.length) {
+      this.friends = [new Friends(radial(), alongBulbs), new Friends(radial(), this.interior.hang)]
+      for (const f of this.friends) f.set(this.people)
+      G.near.add(this.friends[0].group)
+      this.interior.scene.add(this.friends[1].group)
+    }
+    this.friends[0]?.frame(dt, this.time, S.uBreeze.value as number, this.reduced)
+    if (inside) this.friends[1]?.frame(dt, this.time, 0, this.reduced)
     // lights
     const lamp = S.uLampOn.value as number
     G.warm.forEach((m, i) => m.color.setRGB(5.2, 2.6, 0.95).multiplyScalar(lamp * (i === 5 ? 0.62 : 1) + 0.004))
@@ -554,15 +567,41 @@ export class Engine {
     return this.rtIn
   }
 
-  fireMeteor() {
+  /** People sitting together see the same meteors: the moment decides them, not each screen's own dice. */
+  private shared: number | null = null
+  private slot = 0
+  /** Lanterns outside, and the same ones hung from the window frame. */
+  private friends: Friends[] = []
+  private people: Person[] = []
+  together(seed: number | null, people: Person[]) {
+    this.shared = seed
+    this.people = people
+    for (const f of this.friends) f.set(people)
+  }
+  onLantern(seat: number, x: number, y: number) {
+    const inside = this.view === 'window'
+    return this.scene === 'sky' && !!this.friends[+inside]?.hit(seat, x, y, inside ? this.interior.camera : this.cam, this.w, this.h)
+  }
+  private sharedMeteors(perHour: number) {
+    const slot = Math.floor(timeNow() / 250)
+    // After a pause, the ones that were missed stay missed
+    if (Math.abs(slot - this.slot) > 8) this.slot = slot
+    while (this.slot < slot) {
+      const dice = rng(((this.shared! ^ Math.imul(++this.slot % 0x7fffffff, 2654435761)) >>> 1) || 1)
+      dice()
+      if (perHour > 0.2 && dice() < 1 - Math.exp(-perHour / 14400)) this.fireMeteor(dice)
+    }
+  }
+
+  fireMeteor(dice?: () => number) {
     const sh = this.shower
     let rad: THREE.Vector3 | null = null
     if (sh) {
       const r = altAz(sh.ra, sh.dec, this.place.lat, this.place.lon, this.cur.time)
       const share = (sh.zhr * Math.max(0, Math.sin((r.alt * Math.PI) / 180))) / (sh.zhr + 7)
-      if (r.alt > 0 && Math.random() < 0.35 + share) rad = new V3(...dirFrom(r.alt, r.az, this.facing))
+      if (r.alt > 0 && (dice ?? Math.random)() < 0.35 + share) rad = new V3(...dirFrom(r.alt, r.az, this.facing))
     }
-    this.meteors.fire(rad, sh?.speed ?? 35, this.cam.getWorldDirection(new V3()))
+    this.meteors.fire(rad, sh?.speed ?? 35, dice ? new V3(0, 0, -1) : this.cam.getWorldDirection(new V3()), dice)
   }
 
   intro() {

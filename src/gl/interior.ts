@@ -173,6 +173,12 @@ export class Interior {
     return m
   }
 
+  /** Along the top of the window, or its upper bar on a tall screen, close enough together to fit the narrowest one. */
+  hang = (place: number) => {
+    const gap = Math.min(0.17, this.wx / 9.5)
+    return { at: new THREE.Vector3(place * gap - (this.aspect > 1 ? this.wx * 0.16 : 0), WY + WH / 2 - (this.aspect < 1 ? WH / 3 : 0.05), -DIST + 0.13), size: Math.min(0.36, gap * 2.6) }
+  }
+
   update(dt: number, time: number, s: { rain: number; snow: number; temp: number; lamp: number; skyCol: THREE.Color; skyPow: number; look: { x: number; y: number }; pitch: number; yaw: number; fogged: number }) {
     this.drops?.update(dt, s.rain)
     const fl = 1 + (Math.sin(time * 9.1) * 0.04 + Math.sin(time * 14.7 + 1) * 0.03 + Math.sin(time * 3.3) * 0.05)

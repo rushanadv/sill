@@ -79,3 +79,7 @@ export function writeSky({ journey, lens, topic, place: p, view, time }: SkyLink
   if (time) q.set('time', String(time))
   return q.size ? '#' + lens + '?' + q : lens === 'sky' ? '' : '#' + lens
 }
+/** A room travels in the same fragment, so its id is never sent to a server as part of an address. */
+export const readRoom = (hash: string) => /[?&]room=([\w-]{22})(?=&|$)/.exec(hash.slice(0, 2300))?.[1] ?? null
+export const withRoom = (hash: string, room: string | null | undefined) =>
+  room ? (hash || '#sky') + (hash.includes('?') ? '&' : '?') + 'room=' + room : hash

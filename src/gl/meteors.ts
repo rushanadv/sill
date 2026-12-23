@@ -33,25 +33,25 @@ export class Meteors {
   }
 
   /** radiant: where the shower comes from in scene space, or null for a stray. */
-  fire(radiant: THREE.Vector3 | null, speed: number, look: THREE.Vector3) {
+  fire(radiant: THREE.Vector3 | null, speed: number, look: THREE.Vector3, dice = Math.random) {
     const m = this.pool.find((p) => !p.mesh.visible)
     if (!m) return
     const start = V()
     for (let i = 0; i < 12; i++) {
-      const az = Math.atan2(look.x, -look.z) + (Math.random() - 0.5) * 1.7, alt = 0.22 + Math.random() * 0.85
+      const az = Math.atan2(look.x, -look.z) + (dice() - 0.5) * 1.7, alt = 0.22 + dice() * 0.85
       start.set(Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt))
       if (!radiant || start.angleTo(radiant) > 0.16) break
     }
-    const rad = radiant ?? V().set(Math.random() - 0.5, 0.9 + Math.random() * 0.6, Math.random() - 0.5).normalize()
+    const rad = radiant ?? V().set(dice() - 0.5, 0.9 + dice() * 0.6, dice() - 0.5).normalize()
     // Head directly away from the radiant along the great circle
     const away = start.clone().multiplyScalar(start.dot(rad)).sub(rad).normalize()
     const elong = Math.sin(start.angleTo(rad))
-    const pow = Math.pow(Math.random(), 2.6)
-    const len = (0.10 + 0.30 * Math.random() + pow * 0.25) * (0.35 + 0.65 * elong)
+    const pow = Math.pow(dice(), 2.6)
+    const len = (0.10 + 0.30 * dice() + pow * 0.25) * (0.35 + 0.65 * elong)
     const end = start.clone().multiplyScalar(Math.cos(len)).addScaledVector(away, Math.sin(len)).normalize()
     m.u.uA.value.copy(start); m.u.uB.value.copy(end)
     m.bright = 0.55 + 1.5 * pow; m.u.uK.value = m.bright
-    ;(m.u.uTint.value as THREE.Color).setHSL(0.40 + Math.random() * 0.12, 0.55 * Math.random(), 0.8)
+    ;(m.u.uTint.value as THREE.Color).setHSL(0.40 + dice() * 0.12, 0.55 * dice(), 0.8)
     m.life = THREE.MathUtils.clamp((len * 34) / speed, 0.28, 1.15); m.t = 0; m.mesh.visible = true
   }
 

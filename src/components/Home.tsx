@@ -7,6 +7,7 @@ import type { View } from '@/lib/types'
 import { ago } from '@/lib/words'
 import { Search } from './Search'
 import type { Screens } from './App'
+import { CopyLink, Held } from './Together'
 export function Home({
   rows,
   satOpen,
@@ -45,7 +46,12 @@ export function Home({
   digest,
   space,
   strip,
+  together,
+  link,
+  mine,
 }: Screens['Home']) {
+  const led = together.led,
+    alone = !together.state && !together.invite
   return (
     <>
       <section className="home" aria-hidden={sky} inert={sky}>
@@ -54,6 +60,7 @@ export function Home({
             <Mark />
             Aurora Window
           </p>
+          <Held on={led}>
           <Search
             choices={lens === 'flights' || lens === 'radio' ? rows : undefined}
             onPick={(r) => choose(r.lat, r.lon, r.name, r.country)}
@@ -67,6 +74,7 @@ export function Home({
                     : 'Find a place'
             }
           />
+          </Held>
         </header>
 
         <div className="say" id="choose">
@@ -75,6 +83,7 @@ export function Home({
               {LENSES.find((l) => l.id === lens)!.topics.map((t) => (
                 <button
                   key={t.id}
+                  disabled={led}
                   aria-pressed={t.id === topic}
                   onClick={() => {
                     setTopics((q) => ({ ...q, [lens]: t.id }))
@@ -109,6 +118,7 @@ export function Home({
             (follow ? (
               <p className="also">
                 <button
+                  disabled={led}
                   onClick={() => {
                     setFollow(null)
                     try {
@@ -120,13 +130,15 @@ export function Home({
                 </button>
               </p>
             ) : (
+              <Held on={led}>
               <Search inline onPick={(r) => choose(r.lat, r.lon, r.name, r.country)} label="Type your city" />
+              </Held>
             ))}
 
           {onPlace && spot && (
             <div className="doors">
               {(['garden', 'window'] as View[]).map((v) => (
-                <button key={v} className={`door ${v}`} disabled={!cond || !loaded || noGl} onClick={() => void enter(v)}>
+                <button key={v} className={`door ${v}`} disabled={!cond || !loaded || noGl || led} onClick={() => void enter(v)}>
                   <span className="pic" aria-hidden="true">
                     <img src={`/views/${pic}-${v}.webp`} alt="" width={420} height={520} />
                     {v === 'window' && <b />}
@@ -158,7 +170,7 @@ export function Home({
               )}
             </div>
           )}
-          {lens === 'sky' && !noGl && (
+          {lens === 'sky' && !noGl && alone && (
             <div className="leave-on">
               <select aria-label="Journey" value={journey ?? 'best'} onChange={(e) => setJourney(e.target.value as Journey)}>
                 {Object.entries(journeys).map(([id, title]) => (
@@ -189,14 +201,15 @@ export function Home({
               </a>
             </div>
           )}
-          {chart}
+          <Held on={led}>{chart}</Held>
           {noGl && (
             <p className="note">
               This browser has WebGL turned off, so the globe and skies cannot be drawn. The live readings still work.
             </p>
           )}
-          {spot && (
-            <p className="also">
+          <p className="also">
+            {spot && (
+              <>
               <button onClick={openSheet} aria-expanded={sheet}>
                 {lens === 'flights'
                   ? 'Runways and approaches'
@@ -209,14 +222,17 @@ export function Home({
               <button aria-expanded={satOpen} onClick={() => setSatOpen(true)}>
                 What could see this place
               </button>
-              {picked && <button onClick={() => setPicked(null)}>Back to the top answer</button>}
-            </p>
-          )}
+              {picked && !led && <button onClick={() => setPicked(null)}>Back to the top answer</button>}
+              </>
+            )}
+              <CopyLink link={() => link()} label="Share this sky" />
+              {alone && <button onClick={() => together.open(mine)}>Sit together</button>}
+          </p>
           {rest.length > 0 && (
             <ol className="rest" aria-label="Next in the ranking" start={2}>
               {rest.map((r) => (
                 <li key={r.key}>
-                  <button onClick={() => setPicked(r)}>
+                  <button disabled={led} onClick={() => setPicked(r)}>
                     <b>{r.name}</b>
                     <small>{r.value}</small>
                   </button>
@@ -229,7 +245,7 @@ export function Home({
         <div className="low">
           <nav className="modes" aria-label="What to look at">
             {LENSES.map((l) => (
-              <button key={l.id} aria-pressed={l.id === lens} onClick={() => go(l.id)}>
+              <button key={l.id} aria-pressed={l.id === lens} disabled={led} onClick={() => go(l.id)}>
                 <strong>{l.label}</strong>
                 <small>{digest[l.id]}</small>
               </button>
@@ -237,7 +253,7 @@ export function Home({
           </nav>
           <div className="side">
             {lens === 'sky' && topic === 'aurora' && space && <Wind s={space} />}
-            {strip}
+            <Held on={led}>{strip}</Held>
             {!onPlace && lens !== 'flights' && lens !== 'radio' && <Scale lens={lens} />}
           </div>
         </div>

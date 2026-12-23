@@ -7,19 +7,29 @@ import type { Ambience } from '@/audio/ambience'
 import type Hls from 'hls.js'
 
 type Play = { city: RadioCity; list: Station[]; index: number }
-const Tune = createContext<(p: Play) => void>(() => {})
+type Tuned = { city: string; station: string } | null
+const Tune = createContext<{ tune: (p: Play) => void; led: boolean }>({ tune: () => {}, led: false })
 export function RadioPlayer({
   engine,
   children,
   inside,
   sound,
   quiet,
+  tuned,
+  setTuned,
+  together,
+  led,
 }: {
   engine: React.RefObject<import('@/gl/engine').Engine | null>
   children: React.ReactNode
   inside: boolean
   sound: React.RefObject<Ambience | null>
   quiet: boolean
+  /** The station chosen for everyone. Whether to hear it is up to each person. */
+  tuned: Tuned
+  setTuned: (t: Tuned) => void
+  together: boolean
+  led: boolean
 }) {
   const audio = useRef<HTMLAudioElement>(null),
     token = useRef(0),
@@ -28,6 +38,35 @@ export function RadioPlayer({
   const [play, setPlay] = useState<Play | null>(null),
     [state, status] = useState<'loading' | 'playing' | 'failed'>('loading')
   const s = play?.list[play.index]
+  const [offer, setOffer] = useState<Play | null>(null)
+  const mine = play && s ? play.city.id + s.id : null
+  const theirs = tuned && tuned.city + tuned.station
+  // The room only ever names a station. Its address comes from our own list.
+  useEffect(() => {
+    setOffer(null)
+    if (!together || theirs === mine) return
+    if (!tuned) {
+      if (led && play) stop()
+      return
+    }
+    let dead = false
+    void Promise.all([
+      fetch('/api/radio').then((r) => r.json()),
+      fetch('/api/radio?city=' + tuned.city).then((r) => r.json()),
+    ])
+      .then(([all, one]: [{ cities: RadioCity[] }, { stations: Station[] }]) => {
+        const city = all.cities.find((c) => c.id === tuned.city),
+          index = one.stations?.findIndex((x) => x.id === tuned.station) ?? -1
+        if (dead || !city || index < 0) return
+        const p = { city, list: one.stations, index }
+        if (play) void tune(p)
+        else setOffer(p)
+      })
+      .catch(() => {})
+    return () => {
+      dead = true
+    }
+  }, [together, led, theirs, mine]) // eslint-disable-line
   function stop() {
     token.current++
     clearTimeout(timer.current)
@@ -45,7 +84,9 @@ export function RadioPlayer({
   }
   useEffect(() => () => stop(), [])
   useEffect(() => {
-    if (quiet) stop()
+    if (!quiet) return
+    stop()
+    setTuned(null)
   }, [quiet])
   useEffect(() => {
     if (engine.current) engine.current.radioPlaying = !!play && state === 'playing'
@@ -58,6 +99,8 @@ export function RadioPlayer({
       a = audio.current!,
       station = p.list[p.index]
     setPlay(p)
+    setOffer(null)
+    if (!led) setTuned({ city: p.city.id, station: station.id })
     status('loading')
     let reported = false
     const fail = () => {
@@ -114,9 +157,19 @@ export function RadioPlayer({
     }
   }
   return (
-    <Tune.Provider value={tune}>
+    <Tune.Provider value={{ tune, led }}>
       {children}
       <audio ref={audio} preload="none" aria-label="Radio" />
+      {!play && offer && (
+        <aside className={'radio-player ' + (inside ? 'room-set' : '')} aria-label="Radio player">
+          <div role="status">
+            <b>{offer.list[offer.index].name}</b>
+            <small>Playing for this room from {offer.city.name}</small>
+          </div>
+          <button onClick={() => void tune(offer)}>Listen</button>
+          <button onClick={() => (led ? setOffer(null) : setTuned(null))}>{led ? 'Not now' : 'Stop'}</button>
+        </aside>
+      )}
       {play && s && (
         <aside className={'radio-player ' + (inside ? 'room-set' : '')} aria-label="Radio player">
           <div role="status">
@@ -128,10 +181,17 @@ export function RadioPlayer({
               {state === 'failed' ? 'Stream unavailable' : state === 'loading' ? 'Connecting' : 'Playing'}
             </small>
           </div>
-          {play.list.length > 1 && (
+          {!led && play.list.length > 1 && (
             <button onClick={() => void tune({ ...play, index: (play.index + 1) % play.list.length })}>Next station</button>
           )}
-          <button onClick={stop}>Stop</button>
+          <button
+            onClick={() => {
+              stop()
+              if (!led) setTuned(null)
+            }}
+          >
+            Stop
+          </button>
         </aside>
       )}
     </Tune.Provider>
@@ -140,7 +200,7 @@ export function RadioPlayer({
 export function RadioEvidence({ row }: { row: Row }) {
   const [list, set] = useState<Station[] | null>(null),
     [news, setNews] = useState<Headline[] | null>(null)
-  const tune = useContext(Tune),
+  const { tune, led } = useContext(Tune),
     city = row.radio
   useEffect(() => {
     if (!city) return
@@ -201,7 +261,7 @@ export function RadioEvidence({ row }: { row: Row }) {
           ? 'No stations available.'
           : list.map((s, index) => (
               <div key={s.id}>
-                <button className="link" onClick={() => tune({ city, list, index })}>
+                <button className="link" disabled={led} onClick={() => tune({ city, list, index })}>
                   Play {s.name}
                 </button>
                 <small>

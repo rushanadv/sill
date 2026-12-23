@@ -21,7 +21,12 @@ import { useFeeds, get } from './useFeeds'
 import { useSelectedPlace } from './useSelectedPlace'
 import { useScene } from './useScene'
 import { MODES, FIRST, rank } from './modes'
-import { readSky, writeSky } from '@/lib/skyLink'
+import { readSky, withRoom, writeSky, type SkyLink } from '@/lib/skyLink'
+import { timeNow } from '@/lib/clock'
+import { plainSky, type Scene } from '@/lib/together/protocol'
+import { useTogether } from './useTogether'
+import { useSharedScene } from './useSharedScene'
+import { RoomBar } from './Together'
 /** As many names as the line holds, none of them cut short. */
 const fit = (l: Row[]) => {
   const o: Row[] = []
@@ -57,14 +62,18 @@ function useWindow(first: SkyPayload | null) {
     [sheet, setSheet] = useState(false)
   const [satOpen, setSatOpen] = useState(false)
   const [ambient, setAmbient] = useState(false)
+  const together = useTogether()
+  const [tuned, setTuned] = useState<Scene['radio']>(null)
   const onGlobe = useRef(true)
   onGlobe.current = stage === 'globe'
   const { feeds, failed, load, initial, space, now } = useFeeds(first, lens, engine, onGlobe, ambient)
   /** The moment being looked at, in unix seconds. Null means the latest reading. */
   const [moment, setMoment] = useState<number | null>(null),
     [hover, setHover] = useState<number | null>(null),
-    [playing, setPlaying] = useState(false),
-    [frames, setFrames] = useState(0)
+    /** When the replay was started, so that everyone in a room sees the same moment of it. */
+    [playAt, setPlayAt] = useState<number | null>(null),
+    [frames, setFrames] = useState(0),
+    playing = playAt !== null
   const topic = topics[lens],
     mode = (isPlaceLens(lens) ? topic : 'aurora') as Mode,
     onPlace = isPlaceLens(lens),
@@ -82,10 +91,13 @@ function useWindow(first: SkyPayload | null) {
     pass,
     passSky,
     passHidden,
+    passLasts,
     fly,
+    flight,
     flying,
-    setFlying,
+    land,
     view,
+    seated,
     idle,
     lamp,
     setLamp,
@@ -96,7 +108,7 @@ function useWindow(first: SkyPayload | null) {
     leave,
     swap,
     at,
-  } = useScene(selection, engine, sound, stage, setStage, hour, sheet, setSheet, now, space, lens, data, mode)
+  } = useScene(selection, engine, sound, stage, setStage, hour, sheet, setSheet, now, space, lens, data, mode, together.led)
   const live = useRef({ stage, spot, feeds, lens, mode, picked })
   live.current = { stage, spot, feeds, lens, mode, picked }
   useEffect(() => {
@@ -175,17 +187,17 @@ function useWindow(first: SkyPayload | null) {
   useEffect(() => {
     if (loaded && times?.length && !playing) {
       show(indexAt(seen, times))
-      engine.current?.globe?.setSun(seen === null ? Date.now() : seen * 1e3)
+      engine.current?.globe?.setSun(seen === null ? timeNow() : seen * 1e3)
     }
   }, [loaded, seen, times, spot?.key, playing, frames, show, indexAt])
   useEffect(() => {
     const h = hour > 0 ? forecast?.hours[hour] : null
-    if (loaded && !times && stage === 'globe') engine.current?.globe?.setSun(h ? h.time : Date.now())
+    if (loaded && !times && stage === 'globe') engine.current?.globe?.setSun(h ? h.time : timeNow())
   }, [loaded, hour, times, forecast, stage])
   useEffect(() => {
     setMoment(null)
     setHover(null)
-    setPlaying(false)
+    setPlayAt(null)
     setHour(0)
   }, [lens, topic])
   useEffect(() => {
@@ -240,11 +252,12 @@ function useWindow(first: SkyPayload | null) {
   }, [loaded, lens === 'weather', feeds.weather?.frames.at(-1)]) // eslint-disable-line
 
   // ---- replay
+  const replayLasts = lens === 'weather' ? 5200 : 7000
   useEffect(() => {
-    if (!playing || !times?.length) return
+    if (playAt === null || !times?.length) return
     const n = times.length,
-      t0 = performance.now(),
-      dur = lens === 'weather' ? 5200 : 7000,
+      t0 = performance.now() - Math.max(0, timeNow() - playAt),
+      dur = replayLasts,
       slow = matchMedia('(prefers-reduced-motion: reduce)').matches
     let raf = 0,
       last = -1
@@ -261,14 +274,14 @@ function useWindow(first: SkyPayload | null) {
       }
       if (k < 1) raf = requestAnimationFrame(f)
       else {
-        setPlaying(false)
+        setPlayAt(null)
         setMoment(null)
       }
     }
     setHover(null)
     raf = requestAnimationFrame(f)
     return () => cancelAnimationFrame(raf)
-  }, [playing]) // eslint-disable-line
+  }, [playAt, !!times?.length]) // eslint-disable-line
   const [restore, setRestore] = useState<ReturnType<typeof readSky> | null>(null)
   const [journey, setJourney] = useState<Journey | undefined>()
   const [ready, setReady] = useState(false)
@@ -301,18 +314,25 @@ function useWindow(first: SkyPayload | null) {
     setRestore(null)
     setReady(true)
   }, [restore, lens, topic, picked, loaded, cond, forecast, hour, cast, noGl])
+  const time = playing ? null : moment ? moment * 1000 : hour ? (at?.time ?? null) : null
   useEffect(() => {
     if (!ready || stage === 'going' || playing) return
-    const hash = writeSky({
-      journey,
-      lens,
-      topic,
-      place: stage === 'sky' || hour ? spot : picked,
-      view: stage === 'sky' ? view : 'globe',
-      time: moment ? moment * 1000 : hour ? (at?.time ?? null) : null,
-    })
+    const hash = withRoom(
+      writeSky({ journey, lens, topic, place: stage === 'sky' || hour ? spot : picked, view: stage === 'sky' ? view : 'globe', time }),
+      together.id,
+    )
     if (location.hash !== hash) history.replaceState(history.state, '', location.pathname + location.search + hash)
-  }, [journey, ready, stage, lens, topic, picked, view, hour, at, moment, playing, spot])
+  }, [journey, ready, stage, lens, topic, picked, view, hour, time, playing, spot, together.id])
+  // ---- sharing: a link always names the place, because tomorrow's top answer may be somewhere else
+  const shown: SkyLink = { lens, topic, place: spot, view: seated ? view : 'globe', time }
+  const link = (room?: string | null) => location.origin + location.pathname + withRoom(writeSky(shown), room)
+  /** The city someone follows is often home, so a room is not told about it. */
+  const privately = lens === 'air' && topic === 'near' && !picked
+  const sky1 = plainSky(writeSky(shown))
+  const mine = useMemo<Scene | null>(
+    () => (privately ? null : { sky: sky1, seated, play: playAt, pass: flight, radio: tuned }),
+    [privately, sky1, seated, playAt, flight, tuned],
+  )
   // pointer on the canvas: drag to turn, wheel or pinch to come closer, tap to choose
   const touch = useRef(new Map<number, { x: number; y: number }>()),
     moved = useRef(0)
@@ -344,8 +364,12 @@ function useWindow(first: SkyPayload | null) {
   }
   const up = (e: React.PointerEvent) => {
     const was = touch.current.delete(e.pointerId)
-    if (was && !touch.current.size && moved.current < 6 && stage === 'globe') {
-      const h = engine.current?.globe?.pick((e.clientX / innerWidth) * 2 - 1, -((e.clientY / innerHeight) * 2 - 1))
+    if (was && !touch.current.size && moved.current < 6) {
+      const x = (e.clientX / innerWidth) * 2 - 1,
+        y = -((e.clientY / innerHeight) * 2 - 1)
+      if (stage === 'sky' && together.me && engine.current?.onLantern(together.me.seat, x, y)) together.glow()
+      if (stage !== 'globe' || together.led) return
+      const h = engine.current?.globe?.pick(x, y)
       if (h) choose(h.lat, h.lon)
     }
   }
@@ -384,6 +408,43 @@ function useWindow(first: SkyPayload | null) {
     setSheet(false)
     if (l !== 'flights' && !feeds[l]) void load(l)
   }
+  useSharedScene({
+    together,
+    engine,
+    ready,
+    loaded,
+    noGl,
+    stage,
+    mine,
+    lens,
+    topic,
+    picked,
+    spot,
+    hour,
+    moment,
+    cond,
+    forecast,
+    times,
+    playAt,
+    replayLasts,
+    passLasts,
+    passReady: !!pass && !!passSky,
+    flight,
+    view,
+    setTuned,
+    setTopic: (l, t) => setTopics((q) => ({ ...q, [l]: t })),
+    setPicked,
+    setHour,
+    setMoment,
+    setPlayAt,
+    go,
+    cast1: selection.cast1,
+    enter,
+    leaveSky: leave,
+    fly,
+    land,
+    nearest: indexAt,
+  })
 
   // ---- words
   const sh = data?.shower,
@@ -511,9 +572,9 @@ function useWindow(first: SkyPayload | null) {
   // ---- the chart that is also a clock
   const play = () => {
     if (playing) {
-      setPlaying(false)
+      setPlayAt(null)
       setMoment(null)
-    } else setPlaying(true)
+    } else setPlayAt(Math.round(timeNow()))
   }
   const clockFor = (v: (unknown | null)[], ts: number[]) => {
     const i0 = firstOf(v),
@@ -525,7 +586,7 @@ function useWindow(first: SkyPayload | null) {
       at: Math.min(t.length - 1, indexAt(seen, t)),
       on: {
         onAt: (i: number) => {
-          setPlaying(false)
+          setPlayAt(null)
           setMoment(i === t.length - 1 ? null : t[i])
         },
         onHover: (i: number | null) => {
@@ -677,7 +738,7 @@ function useWindow(first: SkyPayload | null) {
         times={times}
         at={i}
         onAt={(q) => {
-          setPlaying(false)
+          setPlayAt(null)
           setMoment(q === times.length - 1 ? null : times[q])
         }}
         onHover={(q) => {
@@ -767,6 +828,9 @@ function useWindow(first: SkyPayload | null) {
       digest,
       space,
       strip,
+      together,
+      link,
+      mine,
     },
     Seat: {
       idle,
@@ -796,25 +860,37 @@ function useWindow(first: SkyPayload | null) {
       hour,
       meas,
       passSky,
-      setFlying,
+      land,
       fly,
       offset,
       forecast,
       cast,
       setHour,
       now,
+      together,
+      link,
+      mine,
     },
   }
-  return { screens, sound, canvas, engine, down, move, up, touch, pins, label, near1, net, det, mixAt, feeds }
+  return { together, link, privately, tuned, setTuned, screens, sound, canvas, engine, down, move, up, touch, pins, label, near1, net, det, mixAt, feeds }
 }
 export type Screens = ReturnType<typeof useWindow>['screens']
 export function App({ first }: { first: SkyPayload | null }) {
-  const { screens, sound, canvas, engine, down, move, up, touch, pins, label, near1, net, det, mixAt, feeds } = useWindow(first)
+  const { together, link, privately, tuned, setTuned, screens, sound, canvas, engine, down, move, up, touch, pins, label, near1, net, det, mixAt, feeds } = useWindow(first)
   const { satOpen, setSatOpen, ambient, setAmbient, journey, loaded, noGl, lens, topic, lead, setPicked, space } = screens.Home
   const { stage, spot, sheet, setSheet, mode, view, at, rate, pass, offset, forecast, meas, facts } = screens.Seat
 
   return (
-    <RadioPlayer engine={engine} sound={sound} quiet={ambient} inside={stage !== 'globe'}>
+    <RadioPlayer
+      engine={engine}
+      sound={sound}
+      quiet={ambient}
+      inside={stage !== 'globe'}
+      tuned={tuned}
+      setTuned={setTuned}
+      together={together.inside}
+      led={together.led}
+    >
       <main
         className={`app ${ambient ? 'ambient' : ''} ${loaded ? 'is-loaded' : ''} stage-${stage} ${screens.Seat.idle ? 'is-idle' : ''} ${noGl ? 'no-gl' : ''} ${sheet ? 'has-sheet' : ''}`}
         data-lens={lens}
@@ -858,7 +934,7 @@ export function App({ first }: { first: SkyPayload | null }) {
             !noGl &&
             pins.map((p) => (
               <div key={p.key} ref={label(p)} className={`pin ${p.key === spot?.key ? 'on' : ''}`}>
-                <button tabIndex={-1} onClick={() => setPicked(p)}>
+                <button tabIndex={-1} disabled={together.led} onClick={() => setPicked(p)}>
                   <i />
                   <span>{p.name}</span>
                 </button>
@@ -901,6 +977,7 @@ export function App({ first }: { first: SkyPayload | null }) {
           />
         )}
         <Seat {...screens.Seat} />
+        {!ambient && <RoomBar t={together} link={() => link(together.id)} privately={privately} />}
         <p className="sr" role="status">
           {stage === 'sky' && spot && at
             ? `Watching ${spot.name} from the ${view}. ${pct(at.cloud * 100)} cloud.`

@@ -1,3 +1,4 @@
+import { timeNow } from '@/lib/clock'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Engine } from '@/gl/engine'
 import { type Feeds } from '@/lib/lenses'
@@ -50,14 +51,14 @@ export function useFeeds(
   // boot
   useEffect(() => {
     let dead = false
-    setNow(Date.now())
+    setNow(timeNow())
     const far = () =>
       get<SpacePayload>('/api/space')
         .then((d) => !dead && setSpace(d))
         .catch(() => {})
     void far()
     const tick = setInterval(() => {
-        if (!document.hidden) setNow(Date.now())
+        if (!document.hidden) setNow(timeNow())
       }, 20000),
       sky = load('sky')
     initial.current = sky

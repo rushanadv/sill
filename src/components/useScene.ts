@@ -1,3 +1,4 @@
+import { timeNow } from '@/lib/clock'
 import { useCallback, useEffect, useState } from 'react'
 import type { Engine, EngineInfo } from '@/gl/engine'
 import { Ambience } from '@/audio/ambience'
@@ -21,12 +22,15 @@ export function useScene(
   lens: Lens,
   data: SkyPayload | null,
   mode: Mode,
+  /** Someone else is choosing the place, so the keyboard does not leave it. */
+  led: boolean,
 ) {
   const { spot, cond, forecast, cast1 } = selection
   const [view, setView] = useState<View>('garden'),
-    [idle, setIdle] = useState(false)
+    [idle, setIdle] = useState(false),
+    [seated, setSeated] = useState(false)
   const station = useStationPass(now, space, spot, lens, forecast, engine, data, setSheet)
-  const { flying, setFlying, follow1 } = station
+  const { flying, land, follow1 } = station
   const [lamp, setLamp] = useState(true),
     [snd, setSnd] = useState(true),
     [info, setInfo] = useState<EngineInfo | null>(null)
@@ -35,8 +39,9 @@ export function useScene(
     const e = engine.current
     if (!e || !spot?.place || !cond || stage !== 'globe') return
     const c = hour > 0 && forecast ? forecast.hours[hour] : cond,
-      t = hour > 0 ? c.time : Date.now()
+      t = hour > 0 ? c.time : timeNow()
     setStage('going')
+    setSeated(true)
     setView(v)
     setIdle(false)
     setSheet(false)
@@ -61,6 +66,7 @@ export function useScene(
   const leave = useCallback(async () => {
     if (stage !== 'sky') return
     setStage('going')
+    setSeated(false)
     setSheet(false)
     sound.current?.stop()
     await engine.current?.leave()
@@ -76,7 +82,7 @@ export function useScene(
   const at: Conditions | null = forecast && hour > 0 ? forecast.hours[Math.min(hour, forecast.hours.length - 1)] : cond
   useEffect(() => {
     if (stage !== 'sky' || !at || !spot) return
-    const time = hour > 0 ? at.time : Date.now()
+    const time = hour > 0 ? at.time : timeNow()
     engine.current?.setConditions(
       { ...at, time, sunAlt: sunAlt(spot.lat, spot.lon, time) },
       rateAt(data?.shower ?? null, spot, { ...at, time }),
@@ -85,7 +91,7 @@ export function useScene(
   // Leaving the pass, for whatever reason, puts the sky and the clock back
   useEffect(() => {
     if (stage !== 'sky' || flying || !at || !spot) return
-    const t = hour > 0 ? at.time : Date.now()
+    const t = hour > 0 ? at.time : timeNow()
     follow1(t)
     engine.current?.setConditions(
       { ...at, time: t, sunAlt: sunAlt(spot.lat, spot.lon, t) },
@@ -93,7 +99,7 @@ export function useScene(
     )
   }, [flying, stage, follow1, hour]) // eslint-disable-line
   useEffect(() => {
-    setFlying(false)
+    land()
   }, [stage, hour, spot?.key])
   useEffect(() => {
     if (at) sound.current?.set(at, view, lamp)
@@ -139,7 +145,7 @@ export function useScene(
       if (e.metaKey || e.ctrlKey || e.altKey) return
       if (e.key === 'Escape') {
         if (sheet) setSheet(false)
-        else void leave()
+        else if (!led) void leave()
       } else if (e.key === 'v') swap(view === 'garden' ? 'window' : 'garden')
       else if (e.key === 'l') setLamp((x) => !x)
       else if (e.key === 'm') toggleSound()
@@ -153,7 +159,7 @@ export function useScene(
       removeEventListener('pointerdown', wake)
       removeEventListener('keydown', key)
     }
-  }, [stage, view, sheet, leave, swap, toggleSound])
+  }, [stage, view, sheet, leave, swap, toggleSound, led])
 
-  return { ...station, view, idle, lamp, setLamp, snd, toggleSound, info, enter, leave, swap, at }
+  return { ...station, view, seated, idle, lamp, setLamp, snd, toggleSound, info, enter, leave, swap, at }
 }
