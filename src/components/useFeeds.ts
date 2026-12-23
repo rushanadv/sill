@@ -19,7 +19,15 @@ export function useFeeds(
   onGlobe: React.RefObject<boolean>,
   ambient: boolean,
 ) {
-  const [feeds, setFeeds] = useState<Feeds>({ sky: first, weather: null, internet: null, electricity: null, radio: null, air: null })
+  const [feeds, setFeeds] = useState<Feeds>({
+    sky: first,
+    weather: null,
+    internet: null,
+    electricity: null,
+    flights: null,
+    radio: null,
+    air: null,
+  })
   const [failed, setFailed] = useState<Partial<Record<Lens, boolean>>>({})
   const [space, setSpace] = useState<SpacePayload | null>(null)
   const [now, setNow] = useState(first?.updated ?? 0)
@@ -80,6 +88,19 @@ export function useFeeds(
       clearInterval(poll)
     }
   }, [load])
+  useEffect(() => {
+    if (lens !== 'flights' || ambient) return
+    const loadRank = () => {
+      if (!document.hidden) void load('flights')
+    }
+    loadRank()
+    const t = setInterval(loadRank, 60000)
+    document.addEventListener('visibilitychange', loadRank)
+    return () => {
+      clearInterval(t)
+      document.removeEventListener('visibilitychange', loadRank)
+    }
+  }, [lens, ambient, load])
   // An answer that is still filling in is asked for again
   const partial = feeds[lens] && 'partial' in feeds[lens]! && (feeds[lens] as { partial: boolean }).partial
   useEffect(() => {

@@ -1,3 +1,4 @@
+import { dotMaterial } from './dot'
 import * as THREE from 'three'
 import { dirFrom } from '@/lib/astro'
 import type { Track } from '@/lib/satellites'
@@ -20,7 +21,7 @@ export class Satellites {
   })
   constructor() {
     this.group.add(
-      new THREE.Points(this.positions, new THREE.PointsMaterial({ size: 5, sizeAttenuation: false, color: 0xffc788 })),
+      new THREE.Points(this.positions, dotMaterial(6, 0xffc788)),
       new THREE.LineSegments(this.coverage, new THREE.LineBasicMaterial({ color: 0xffefb5 })),
     )
     this.sky.renderOrder = 2

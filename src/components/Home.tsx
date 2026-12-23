@@ -55,14 +55,16 @@ export function Home({
             Aurora Window
           </p>
           <Search
-            choices={lens === 'radio' ? rows : undefined}
+            choices={lens === 'flights' || lens === 'radio' ? rows : undefined}
             onPick={(r) => choose(r.lat, r.lon, r.name, r.country)}
             label={
               lens === 'internet' || lens === 'electricity'
                 ? 'Find a country'
-                : lens === 'air' || lens === 'radio'
-                  ? 'Find a city'
-                  : 'Find a place'
+                : lens === 'flights'
+                  ? 'Find an airport'
+                  : lens === 'air' || lens === 'radio'
+                    ? 'Find a city'
+                    : 'Find a place'
             }
           />
         </header>
@@ -196,7 +198,13 @@ export function Home({
           {spot && (
             <p className="also">
               <button onClick={openSheet} aria-expanded={sheet}>
-                {lens === 'radio' ? 'Listen and see coverage' : onPlace ? 'Why this place' : 'See the evidence'}
+                {lens === 'flights'
+                  ? 'Runways and approaches'
+                  : lens === 'radio'
+                    ? 'Listen and see coverage'
+                    : onPlace
+                      ? 'Why this place'
+                      : 'See the evidence'}
               </button>
               <button aria-expanded={satOpen} onClick={() => setSatOpen(true)}>
                 What could see this place
@@ -230,7 +238,7 @@ export function Home({
           <div className="side">
             {lens === 'sky' && topic === 'aurora' && space && <Wind s={space} />}
             {strip}
-            {!onPlace && lens !== 'radio' && <Scale lens={lens} />}
+            {!onPlace && lens !== 'flights' && lens !== 'radio' && <Scale lens={lens} />}
           </div>
         </div>
       </section>

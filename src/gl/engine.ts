@@ -1,3 +1,4 @@
+import {FlightLights} from './aircraft'
 import {Satellites} from "./satellites"
 import * as THREE from 'three'
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
@@ -70,6 +71,7 @@ export class Engine {
   onQuality?: (s: number) => void
 
   private S: Record<string, THREE.IUniform>
+  flights = new FlightLights()
   satellites = new Satellites()
   private skyScene = new THREE.Scene()
   private envScene = new THREE.Scene()
@@ -114,7 +116,10 @@ export class Engine {
   private dead = false
 
   constructor(private canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, premultipliedAlpha: false, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false })
+    const options = { alpha: true, premultipliedAlpha: false, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false } as const
+    const context = canvas.getContext('webgl2', options) as WebGL2RenderingContext | null
+    if (!context) throw Error('WebGL unavailable')
+    this.renderer = new THREE.WebGLRenderer({ canvas, context, ...options })
     this.renderer.autoClear = false
     this.renderer.toneMapping = THREE.NoToneMapping
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace
@@ -171,7 +176,7 @@ export class Engine {
     const over = new THREE.Mesh(quadGeo, new THREE.ShaderMaterial({ uniforms: { uVol: this.volTex }, depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: QUAD_V, fragmentShader: `uniform sampler2D uVol; varying vec2 vUv; void main(){ gl_FragColor=texture(uVol,vUv);} ` }))
     over.renderOrder = 3; over.frustumCulled = false
     this.craftDot.renderOrder = 2; this.craftDot.visible = false
-    this.skyScene.add(this.satellites.sky,back, this.meteors.group, this.craftDot, over)
+    this.skyScene.add(this.flights.sky,this.satellites.sky,back, this.meteors.group, this.craftDot, over)
 
     this.volMat = new THREE.ShaderMaterial({
       uniforms: { ...this.S, uPrev: { value: null }, uPrevVP: { value: new THREE.Matrix4() }, uFrame: { value: 0 }, uKeep: { value: 0 } }, depthTest: false, depthWrite: false, vertexShader: QUAD_V,
@@ -504,6 +509,7 @@ export class Engine {
     }
     cam.updateProjectionMatrix(); cam.updateMatrixWorld()
     this.interior.radio.visible=this.garden.radio.visible=this.radioPlaying
+    this.flights.frame(cam,this.facing,this.reduced)
     this.satellites.frame(cam,this.facing,dt,!inside&&this.cur.sunAlt < -6)
     const G = this.garden
     // lights

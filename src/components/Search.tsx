@@ -13,7 +13,7 @@ export function Search({ onPick, label = 'Find a place', inline = false, choices
     if (q.trim().length < 2) { setHits(null); return }
     if(choices){
       setI(0)
-      setHits(choices.filter(r=>r.name.toLowerCase().startsWith(q.trim().toLowerCase())).slice(0,6).map((r,id)=>({id,name:r.name,country:r.sub,lat:r.lat,lon:r.lon,area:''})))
+      setHits(choices.filter(r=>r.name.toLowerCase().startsWith(q.trim().toLowerCase())||r.airport&&[r.sub,r.airport.name].some(s=>s.toLowerCase().includes(q.trim().toLowerCase()))).slice(0,6).map((r,id)=>({id,name:r.name,country:r.sub,lat:r.lat,lon:r.lon,area:''})))
       return
     }
     const c = new AbortController()

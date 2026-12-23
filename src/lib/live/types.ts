@@ -1,6 +1,6 @@
 import type { Orbit } from '@/lib/station'
 import type { Conditions, RankedPlace } from '@/lib/types'
-export type Lens = 'sky' | 'weather' | 'internet' | 'electricity' | 'air' | 'radio'
+export type Lens = 'sky' | 'weather' | 'internet' | 'electricity' | 'air' | 'radio' | 'flights'
 
 export interface Frame { t: number; url: string }
 export interface Cam { id: string; name: string; lat: number; lon: number; kind: 'road' | 'allsky' | 'sea' | 'web' | 'nature' | 'river'; credit: string; link: string; img: string; km?: number; taken?: number | null; frames?: Frame[] }

@@ -16,11 +16,13 @@ import { type AirDetail, type Lens } from '@/lib/live/types'
 import { kmBetween } from '@/lib/places'
 import type { Conditions, Mode, ShowerNow } from '@/lib/types'
 import { ago, clock, cloudWord, deg, here, light, pct, reading } from '@/lib/words'
+import { FlightEvidence } from './Flights'
 import { RadioEvidence } from './Radio'
 import { rateAt, moonWord } from './skyFacts'
 import { Place as PlaceEvidence, Net, Power, Air } from './Evidence'
 type Facts = {
   spot: Row
+  rows: Row[]
   at: Conditions | null
   mode: Mode
   sh: ShowerNow | null | undefined
@@ -54,6 +56,31 @@ const skyFacts = ({ spot, at, mode, sh, hour, now, offset }: Facts) =>
     : []
 
 export const MODES: Record<Lens, Definition> = {
+  flights: {
+    url: '/api/flights',
+    rank: (_, f) =>
+      (f.flights?.fields ?? []).map((a) => ({
+        key: a.code,
+        name: a.city.split(' (')[0],
+        sub: a.code,
+        lat: a.lat,
+        lon: a.lon,
+        value: a.count === null ? 'No recent sample' : a.count + ' observed',
+        zoom: 1.65,
+        airport: a,
+      })),
+    times: () => undefined,
+    draw: () => {},
+    facts: ({ spot: { airport: a }, now, rows }) =>
+      a
+        ? [
+            a.count === null ? 'No recent sample' : a.count + ' observed · ' + ago(a.at, now),
+            rows.filter((r) => r.airport?.count != null).length + ' of ' + rows.length + ' airports sampled in 30 min',
+            'adsb.lol · coverage varies',
+          ]
+        : [],
+    evidence: FlightEvidence,
+  },
   radio: {
     url: '/api/radio',
     rank: (_, f) =>

@@ -6,7 +6,7 @@ import { PLACES } from '../src/lib/places'
 import { readSky, writeSky } from '../src/lib/skyLink'
 
 test('all modes handle missing data and legacy links', () => {
-  const empty: Feeds = { sky: null, radio: null, weather: null, air: null, electricity: null, internet: null }
+  const empty: Feeds = { sky: null, flights: null, radio: null, weather: null, air: null, electricity: null, internet: null }
   for (const { id } of LENSES) {
     assert.equal(readSky('#' + id).lens, id)
     assert.equal(MODES[id].url, '/api/' + id)

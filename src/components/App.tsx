@@ -13,6 +13,7 @@ import { RealWindow } from './RealWindow'
 import { Ambient } from './Ambient'
 import type { Journey } from '@/lib/journey'
 import { SatellitePanel } from './SatellitePanel'
+import { NearbyPlanes } from './Flights'
 import { RadioPlayer } from './Radio'
 import { Home } from './Home'
 import { Seat } from './Seat'
@@ -70,8 +71,11 @@ function useWindow(first: SkyPayload | null) {
     data = feeds.sky
   const selection = useSelectedPlace(feeds, lens, topic, loaded && !ambient, engine)
   useEffect(() => {
-    if (loaded) engine.current?.globe.locations(lens === 'radio' ? (feeds.radio?.cities ?? []) : [])
-  }, [loaded, lens, feeds.radio])
+    if (loaded)
+      engine.current?.globe.locations(
+        lens === 'flights' ? (feeds.flights?.fields ?? []) : lens === 'radio' ? (feeds.radio?.cities ?? []) : [],
+      )
+  }, [loaded, lens, feeds.radio, feeds.flights])
   const { picked, setPicked, follow, setFollow, spot, rows, cast, forecast, cond, offset, rate, choose, meas, net, near, cams } =
     selection
   const {
@@ -362,6 +366,7 @@ function useWindow(first: SkyPayload | null) {
   // closing the sheet hands focus back to whatever opened it
   const opener = useRef<HTMLElement | null>(null),
     openSheet = (e: { currentTarget: HTMLElement }) => {
+      if (lens === 'flights' && spot) setPicked(spot)
       opener.current = e.currentTarget
       setSatOpen(false)
       setSheet(true)
@@ -377,7 +382,7 @@ function useWindow(first: SkyPayload | null) {
     setLens(l)
     setPicked(null)
     setSheet(false)
-    if (!feeds[l]) void load(l)
+    if (l !== 'flights' && !feeds[l]) void load(l)
   }
 
   // ---- words
@@ -402,11 +407,13 @@ function useWindow(first: SkyPayload | null) {
               ? `${r.name}, ${r.value.split(',')[0]}`
               : failed[l.id]
                 ? 'not answering'
-                : !feeds[l.id]
-                  ? 'checking'
-                  : l.id === 'internet'
-                    ? 'no drops seen'
-                    : 'quiet right now',
+                : l.id === 'flights'
+                  ? 'Explore airports'
+                  : !feeds[l.id]
+                    ? 'checking'
+                    : l.id === 'internet'
+                      ? 'no drops seen'
+                      : 'quiet right now',
           ]
         }),
       ) as Record<Lens, string>,
@@ -418,6 +425,7 @@ function useWindow(first: SkyPayload | null) {
         weather: 'The weather over',
         internet: 'The internet in',
         electricity: 'The power made in',
+        flights: 'Aircraft near',
         radio: 'Stations you can tune into in',
         air: 'The air in',
       }[lens]
@@ -434,12 +442,13 @@ function useWindow(first: SkyPayload | null) {
           rain: 'Rain is moving over',
           snow: 'It is snowing now in',
           clear: 'Clear skies and good light over',
+          observed: rows.filter((r) => r.airport?.count != null).length > 1 ? 'Most aircraft observed near' : 'Aircraft near',
           stations: 'Stations you can tune into now in',
           drops: 'Internet has fallen furthest in',
           clean: 'The cleanest power is made in',
           moving: 'Power is changing fastest in',
         }[topic]
-  const facts = spot ? MODES[lens].facts({ spot, at, mode, sh, hour, now, offset, det }) : []
+  const facts = spot ? MODES[lens].facts({ spot, at, mode, sh, hour, now, offset, det, rows }) : []
   const empty =
     lens === 'air' && topic === 'near' && !follow && !picked
       ? 'Which city do you want to keep an eye on? This page will remember it on this device.'
@@ -827,8 +836,11 @@ export function App({ first }: { first: SkyPayload | null }) {
         <a className="skip" href="#choose">
           Skip to the answer
         </a>
+        {stage === 'sky' && spot && !screens.Seat.hour && !screens.Seat.flying && !ambient && (
+          <NearbyPlanes elevation={forecast?.elevation} key={`planes-${spot.key}`} spot={spot} engine={engine} />
+        )}
         {stage === 'sky' && view === 'window' && spot && near1 && screens.Seat.hour === 0 && !screens.Seat.flying && (
-          <RealWindow key={spot.key} spot={spot} engine={engine} cams={near1} now={screens.Seat.now} />
+          <RealWindow key={`window-${spot.key}`} spot={spot} engine={engine} cams={near1} now={screens.Seat.now} />
         )}
         <canvas
           ref={canvas}

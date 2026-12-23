@@ -48,7 +48,7 @@ export const ageOf = (key: string) => boxes.get(key)?.t ?? 0
 
 export async function get(url: string, ms = 20000, init: RequestInit = {}) {
   const r = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(ms), ...init })
-  if (!r.ok) throw new Error(`${new URL(url).host} answered ${r.status}`)
+  if (!r.ok) throw Object.assign(new Error(`${new URL(url).host} answered ${r.status}`), { status: r.status, retryAfter: r.headers.get('retry-after') })
   return r
 }
 export const json = async <T = any>(url: string, ms?: number, init?: RequestInit): Promise<T> => (await get(url, ms, init)).json()

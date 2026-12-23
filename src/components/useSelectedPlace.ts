@@ -45,7 +45,7 @@ export function useSelectedPlace(feeds: Feeds, lens: Lens, topic: string, loaded
   const spot = useMemo<Row | null>(() => {
     if (!picked) return rows[0] ?? null
     const k = picked.key
-    if (lens === 'radio') return rows.find((r) => r.key === k) ?? null
+    if (lens === 'radio' || lens === 'flights') return rows.find((r) => r.key === k) ?? null
     if (onPlace) {
       const p = byId.get(k)
       return p ? { ...placeRow(p, p, mode), zoom: picked.zoom } : picked
@@ -107,7 +107,7 @@ export function useSelectedPlace(feeds: Feeds, lens: Lens, topic: string, loaded
 
   const choose = useCallback(
     (lat: number, lon: number, name?: string, country?: string) => {
-      if (lens === 'radio') {
+      if (lens === 'radio' || lens === 'flights') {
         let nearest: Row | null = null,
           dist = Infinity
         for (const r of rows) {

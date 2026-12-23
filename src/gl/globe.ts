@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { sunEq, lst } from '@/lib/astro'
 import type { Lens } from '@/lib/live/types'
 import type { Mode, SkyPayload } from '@/lib/types'
+import { dotMaterial } from './dot'
 import { rng } from './noise'
 
 const D = Math.PI / 180
@@ -311,7 +312,7 @@ export class Globe {
     this.cams.geometry.setAttribute('position', new THREE.BufferAttribute(p, 3))
   }
   /** Air stations. rows holds one value list per moment, -1 where nothing was measured. */
-  private markers=new THREE.Points(new THREE.BufferGeometry(),new THREE.PointsMaterial({size:2.8,sizeAttenuation:false,color:0xffba6a}))
+  private markers=new THREE.Points(new THREE.BufferGeometry(),dotMaterial(4.2, 0xffba6a))
   locations(rows:{lat:number;lon:number}[]){
     const g=this.markers.geometry
     g.dispose();g.setAttribute('position',new THREE.Float32BufferAttribute(rows.flatMap(p=>onGlobe(p.lat,p.lon,1.004).toArray()),3))
