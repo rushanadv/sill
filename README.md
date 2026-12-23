@@ -128,3 +128,34 @@ The existing ten minute feed refresh checks Sky during a journey. Missing or exp
 The place caption shifts over time. Move the pointer, touch the screen or press a key for controls. Escape exits.
 Fullscreen and screen wake lock depend on browser support. Sound starts off. Visibility changes pause the timer
 and release the lock. On return, the current stop gets another five minutes.
+
+## Satellites
+
+Open What could see this place from a ranked answer. Location permission is requested only from the button.
+The satellite search uses bundled city data. Neither that search nor device coordinates enter the URL or
+server requests. The worker fetches the same catalog from /api/orbits regardless of the observer.
+
+* [CelesTrak GP rules](https://celestrak.org/NORAD/documentation/gp-data-formats.php) limit downloads to
+  one per update. Server cache and failure backoff are six hours per group, with successful downloads kept on
+  disk. Do not run independent downloaders behind one IP. Share the cache before scaling. Active includes
+  Starlink, avoiding another bulk download. The other groups are resource, weather, stations and gnss.
+  [Space-Track basic SSA policy](https://www.space-track.org/documentation) permits redistribution with
+  appropriate citation. Credit U.S. Space Command, Space-Track.org via CelesTrak. No separate commercial
+  licence assumed for CelesTrak products. Only basic GP elements and derived estimates are used here.
+* [satellite.js](https://github.com/shashwatak/satellite-js) is MIT licensed. The JS entry points in
+  src/lib/sgp4.ts avoid pulling nested WASM workers into Turbopack. Check these paths on dependency upgrades.
+  The worker excludes elements over seven days from the requested time and updates about every four seconds.
+  Roles use catalog groups and conservative name matching. Other includes unclassified missions.
+* The [USGS Landsat 8](https://www.usgs.gov/landsat-missions/landsat-8),
+  [Landsat 9](https://www.usgs.gov/landsat-missions/landsat-9) and
+  [ESA Sentinel-2](https://www.esa.int/missions/about-us/directorates/earth-observation-programmes/copernicus/sentinel-2)
+  links provide factual instrument specifications. No agency artwork, imagery or text is licensed or copied
+  from these pages. No automated requests to them. USGS original facts are public domain, ESA retains its
+  publication rights. Coverage uses the nominal cross-track swath and a two-second ground track segment,
+  assuming nadir pointing. Neither tasking nor camera orientation is public here. Next rises use one-minute
+  steps for up to 24 hours. Garden points require a sunlit orbit and solar altitude below minus six degrees.
+  They indicate geometry only. Brightness, operating status and atmospheric visibility are unknown.
+
+tests/sgp4-reference.json pairs CelesTrak GP elements (U.S. Space Command via Space-Track) with independent
+Python sgp4 2.27 WGS72 TEME vectors for 2026-12-23 06:30 UTC. The five cases include low, sun-synchronous,
+navigation, geostationary and highly elliptical orbits. Run all checks with `npx tsx --test tests/*.test.ts`.

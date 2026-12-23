@@ -140,3 +140,4 @@ h1{font-family:var(--display);font-weight:400;letter-spacing:-.028em;line-height
 .journey-caption h2 small{margin-left:6px}
 .journey-caption p{font-size:15px;margin-top:5px}
 @media(max-width:760px),(max-aspect-ratio:1/1){.pins{isolation:isolate}.journey-caption h2{font-family:var(--display)}}
+.satellites .body{line-height:1.5}.satellites h3{margin:20px 0 8px}.satellites li{padding:12px 0;border-bottom:1px solid var(--line)}.satellites small{display:block;color:var(--muted);font-size:14px}.satellites input{display:block;padding:10px;border:1px solid var(--line);width:100%;border-radius:6px}.satellites .link{min-height:40px;margin-right:12px}.satellites a{color:var(--lamp)}

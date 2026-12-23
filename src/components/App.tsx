@@ -12,6 +12,7 @@ import { Night } from './Night'
 import { RealWindow } from './RealWindow'
 import { Ambient } from './Ambient'
 import type { Journey } from '@/lib/journey'
+import { SatellitePanel } from './SatellitePanel'
 import { Home } from './Home'
 import { Seat } from './Seat'
 import { useFeeds, get } from './useFeeds'
@@ -52,6 +53,7 @@ function useWindow(first: SkyPayload | null) {
   const [stage, setStage] = useState<'globe' | 'going' | 'sky'>('globe')
   const [hour, setHour] = useState(0),
     [sheet, setSheet] = useState(false)
+  const [satOpen, setSatOpen] = useState(false)
   const [ambient, setAmbient] = useState(false)
   const onGlobe = useRef(true)
   onGlobe.current = stage === 'globe'
@@ -190,8 +192,8 @@ function useWindow(first: SkyPayload | null) {
   }, [spot?.key])
   useEffect(() => {
     const g = engine.current?.globe
-    if (g) g.tShift = sheet && innerWidth > 1000 ? 0.8 : 0
-  }, [sheet, loaded])
+    if (g) g.tShift = (satOpen || sheet) && innerWidth > 1000 ? 0.8 : 0
+  }, [sheet,satOpen, loaded])
 
   // air stations and radar pictures go to the graphics card once
   useEffect(() => {
@@ -364,6 +366,7 @@ function useWindow(first: SkyPayload | null) {
   const opener = useRef<HTMLElement | null>(null),
     openSheet = (e: { currentTarget: HTMLElement }) => {
       opener.current = e.currentTarget
+      setSatOpen(false)
       setSheet(true)
     }
   useEffect(() => {
@@ -373,6 +376,7 @@ function useWindow(first: SkyPayload | null) {
     if (o.isConnected && (!document.activeElement || document.activeElement === document.body)) o.focus({ preventScroll: true })
   }, [sheet])
   const go = (l: Lens) => {
+    setSatOpen(false)
     setLens(l)
     setPicked(null)
     setSheet(false)
@@ -717,6 +721,8 @@ function useWindow(first: SkyPayload | null) {
 
   const screens = {
     Home: {
+      satOpen,
+      setSatOpen,
       journey,
       setJourney,
       ambient,
@@ -795,7 +801,7 @@ function useWindow(first: SkyPayload | null) {
 export type Screens = ReturnType<typeof useWindow>['screens']
 export function App({ first }: { first: SkyPayload | null }) {
   const { screens, canvas, engine, down, move, up, touch, pins, label, near1, net, det, mixAt, feeds } = useWindow(first)
-  const { ambient, setAmbient, journey, loaded, noGl, lens, topic, lead, setPicked, space } = screens.Home
+  const { satOpen, setSatOpen, ambient, setAmbient, journey, loaded, noGl, lens, topic, lead, setPicked, space } = screens.Home
   const { stage, spot, sheet, setSheet, mode, view, at, rate, pass, offset, forecast, meas, facts } = screens.Seat
 
   return (
@@ -847,6 +853,18 @@ export function App({ first }: { first: SkyPayload | null }) {
           ))}
       </div>
 
+      {spot &&
+        !ambient &&
+        ((satOpen && !sheet && stage === 'globe') ||
+          (stage === 'sky' && view === 'garden' && !screens.Seat.hour && !screens.Seat.flying)) && (
+          <SatellitePanel
+            key={spot.key}
+            engine={engine}
+            spot={spot}
+            open={satOpen && stage === 'globe'}
+            close={() => setSatOpen(false)}
+          />
+        )}
       <Home {...screens.Home} sky={ambient || screens.Home.sky} />
       {sheet && spot && (
         <Evidence

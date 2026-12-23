@@ -1,3 +1,4 @@
+import {Satellites} from "./satellites"
 import * as THREE from 'three'
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
 import gsap from 'gsap'
@@ -68,6 +69,7 @@ export class Engine {
   onQuality?: (s: number) => void
 
   private S: Record<string, THREE.IUniform>
+  satellites = new Satellites()
   private skyScene = new THREE.Scene()
   private envScene = new THREE.Scene()
   private volScene = new THREE.Scene()
@@ -135,7 +137,7 @@ export class Engine {
     if (this.dead) return
     const noise = noiseTexture()
     this.S.uNoise.value = noise
-    this.globe = new Globe(noise, { day, night, topo }); this.globe.mode = this.mode; this.globe.lens = this.lens
+    this.globe = new Globe(noise, { day, night, topo }); this.globe.mode = this.mode; this.globe.lens = this.lens; this.globe.group.add(this.satellites.group)
     this.stars = new Stars(new Float32Array(bin))
     this.buildPost()
     const mobile = matchMedia('(pointer: coarse)').matches
@@ -168,7 +170,7 @@ export class Engine {
     const over = new THREE.Mesh(quadGeo, new THREE.ShaderMaterial({ uniforms: { uVol: this.volTex }, depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: QUAD_V, fragmentShader: `uniform sampler2D uVol; varying vec2 vUv; void main(){ gl_FragColor=texture(uVol,vUv);} ` }))
     over.renderOrder = 3; over.frustumCulled = false
     this.craftDot.renderOrder = 2; this.craftDot.visible = false
-    this.skyScene.add(back, this.meteors.group, this.craftDot, over)
+    this.skyScene.add(this.satellites.sky,back, this.meteors.group, this.craftDot, over)
 
     this.volMat = new THREE.ShaderMaterial({
       uniforms: { ...this.S, uPrev: { value: null }, uPrevVP: { value: new THREE.Matrix4() }, uFrame: { value: 0 }, uKeep: { value: 0 } }, depthTest: false, depthWrite: false, vertexShader: QUAD_V,
@@ -500,6 +502,7 @@ export class Engine {
       cam.fov = this.baseFov; cam.position.set(L.px * 0.10, 1.22 + br + L.py * 0.03, 0.1); cam.rotation.set(L.pitch + fx.tilt + L.py * 0.02, L.yaw - L.px * 0.035, 0, 'YXZ')
     }
     cam.updateProjectionMatrix(); cam.updateMatrixWorld()
+    this.satellites.frame(cam,this.facing,dt,!inside&&this.cur.sunAlt < -6)
     const G = this.garden
     // lights
     const lamp = S.uLampOn.value as number

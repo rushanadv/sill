@@ -8,6 +8,8 @@ import { ago } from '@/lib/words'
 import { Search } from './Search'
 import type { Screens } from './App'
 export function Home({
+  satOpen,
+  setSatOpen,
   journey,
   setJourney,
   setAmbient,
@@ -166,7 +168,9 @@ export function Home({
                 Leave it on
               </button>
               <a
-                href={'./' + writeSky({ lens: 'sky', topic: 'aurora', view: 'globe', place: null, time: null, journey: journey ?? 'best' })}
+                href={
+                  './' + writeSky({ lens: 'sky', topic: 'aurora', view: 'globe', place: null, time: null, journey: journey ?? 'best' })
+                }
                 target="_blank"
                 rel="noreferrer"
                 aria-label="Open journey link in a new tab"
@@ -185,6 +189,9 @@ export function Home({
             <p className="also">
               <button onClick={openSheet} aria-expanded={sheet}>
                 {onPlace ? 'Why this place' : 'See the evidence'}
+              </button>
+              <button aria-expanded={satOpen} onClick={() => setSatOpen(true)}>
+                What could see this place
               </button>
               {picked && <button onClick={() => setPicked(null)}>Back to the top answer</button>}
             </p>
