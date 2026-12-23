@@ -34,18 +34,6 @@ export const cityRow = (c: AirCity): Row => ({ key: c.id, name: c.name, sub: c.c
 /** A region that nobody publishes open data for still gets a name. */
 export const bareRow = (r: Region): Row => ({ key: r.code, name: r.name, sub: '', lat: r.lat, lon: r.lon, value: '', zoom: zoomFor(r.code) })
 
-const pickAll = <T,>(ids: string[] | undefined, find: (id: string) => T | undefined) => (ids ?? []).map(find).filter((x): x is T => !!x)
-export function rank(lens: Lens, topic: string, f: Feeds, follow: Follow | null): Row[] {
-  if (lens === 'sky' || topic === 'clear') { const m = topic as Mode, by = new Map((f.sky?.places ?? []).map((p) => [p.id, p])); return pickAll(f.sky?.best[m], (id) => by.get(id)).map((p) => placeRow(p, p, m)) }
-  if (lens === 'weather') { const m = topic as 'rain' | 'snow', by = new Map((f.weather?.places ?? []).map((p) => [p.id, p])); return pickAll(f.weather?.best[m], (id) => by.get(id)).map((p) => ({ ...placeRow(p, p, m), zoom: 1.5 })) }
-  if (lens === 'internet') { const by = new Map((f.internet?.countries ?? []).map((c) => [c.code, c])); return pickAll(f.internet?.best, (id) => by.get(id)).map(countryRow) }
-  if (lens === 'electricity') { const by = new Map((f.electricity?.grids ?? []).map((g) => [g.code, g])); return pickAll(f.electricity?.best[topic as 'clean' | 'moving'], (id) => by.get(id)).map((g) => gridRow(g, topic === 'moving')) }
-  const all = f.air?.cities ?? []
-  if (topic === 'near') return follow ? all.map((c) => ({ c, km: kmBetween(follow.lat, follow.lon, c.lat, c.lon) })).filter((x) => x.km < 200).sort((a, b) => a.km - b.km).slice(0, 6).map((x) => cityRow(x.c)) : []
-  const by = new Map(all.map((c) => [c.id, c]))
-  return pickAll(f.air?.best[topic as 'change' | 'india'], (id) => by.get(id)).map(cityRow)
-}
-
 export const SOURCE: Record<Source, { name: string; what: string; link: string }> = {
   bgp: { name: 'Routes', what: 'blocks of addresses the rest of the internet can find', link: 'https://ioda.inetintel.cc.gatech.edu/' },
   'ping-slash24': { name: 'Active probing', what: 'blocks of addresses that answer a ping', link: 'https://ioda.inetintel.cc.gatech.edu/' },

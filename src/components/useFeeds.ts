@@ -1,0 +1,81 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { Engine } from '@/gl/engine'
+import { type Feeds } from '@/lib/lenses'
+import { type Lens, type SpacePayload } from '@/lib/live/types'
+import type { SkyPayload } from '@/lib/types'
+import { MODES } from './modes'
+import { readSky } from '@/lib/skyLink'
+const ORDER: Lens[] = ['sky', 'weather', 'electricity', 'air', 'internet']
+export const get = <T>(u: string): Promise<T> =>
+  fetch(u).then((r) => {
+    if (!r.ok) throw new Error(String(r.status))
+    return r.json()
+  })
+
+export function useFeeds(
+  first: SkyPayload | null,
+  lens: Lens,
+  engine: React.RefObject<Engine | null>,
+  onGlobe: React.RefObject<boolean>,
+) {
+  const [feeds, setFeeds] = useState<Feeds>({ sky: first, weather: null, internet: null, electricity: null, air: null })
+  const [failed, setFailed] = useState<Partial<Record<Lens, boolean>>>({})
+  const [space, setSpace] = useState<SpacePayload | null>(null)
+  const [now, setNow] = useState(first?.updated ?? 0)
+  const initial = useRef<Promise<void> | null>(null)
+  // ---- feeds
+  const load = useCallback(
+    (l: Lens): Promise<void> =>
+      get<Feeds[Lens]>(MODES[l].url)
+        .then((d) => {
+          setFeeds((f) => ({ ...f, [l]: d }))
+          setFailed((f) => ({ ...f, [l]: l === 'sky' ? !(d as SkyPayload).weatherOk : false }))
+          if (l === 'sky') engine.current?.setData(d as SkyPayload)
+        })
+        .catch(() => setFailed((f) => ({ ...f, [l]: true }))),
+    [],
+  )
+
+  // boot
+  useEffect(() => {
+    let dead = false
+    setNow(Date.now())
+    const far = () =>
+      get<SpacePayload>('/api/space')
+        .then((d) => !dead && setSpace(d))
+        .catch(() => {})
+    void far()
+    const tick = setInterval(() => setNow(Date.now()), 20000),
+      sky = load('sky')
+    initial.current = sky
+    const want = readSky(location.hash).lens
+    // The other four answers load quietly after the first, one at a time
+    void sky.then(async () => {
+      for (const l of [...ORDER].sort((a, b) => Number(b === want) - Number(a === want))) {
+        if (dead) return
+        if (l !== 'sky') await load(l)
+      }
+    })
+    const poll = setInterval(async () => {
+      if (!onGlobe.current || document.hidden) return
+      void far()
+      for (const l of ORDER) {
+        if (dead) return
+        await load(l)
+      }
+    }, 600000)
+    return () => {
+      dead = true
+      clearInterval(tick)
+      clearInterval(poll)
+    }
+  }, [load])
+  // An answer that is still filling in is asked for again
+  const partial = feeds[lens] && 'partial' in feeds[lens]! && (feeds[lens] as { partial: boolean }).partial
+  useEffect(() => {
+    if (!partial) return
+    const t = setTimeout(() => void load(lens), 12000)
+    return () => clearTimeout(t)
+  }, [partial, feeds, lens, load])
+  return { feeds, failed, load, initial, space, now }
+}

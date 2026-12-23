@@ -21,7 +21,7 @@ function Cams({ cams }: { cams: Cam[] | null }) {
   return <>{cams.map((c) => <Camera key={c.id} cam={c} />)}</>
 }
 
-function Place({ topic, row, cond: c, rate, cams, feeds, space, measured: m, pass, offset }: P) {
+export function Place({ topic, row, cond: c, rate, cams, feeds, space, measured: m, pass, offset }: P) {
   if (!c) return <p className="quiet">Reading the sky there.</p>
   const mo = moonEq(c.time), moon = moonLit(c.time) * ss(-2, 20, altAz(mo.ra, mo.dec, row.lat, row.lon, c.time).alt), lit = (GLOW as Record<string, number>)[`${row.lat},${row.lon}`]
   const w = feeds.weather?.places.find((p) => p.id === row.key), cam = cams?.[0], camera = <Meter name="Camera" v={cam ? 1 - Math.min(1, (cam.km ?? 0) / 260) : 0} say={cam ? `${cam.km} km away` : 'none near'} />
@@ -48,7 +48,7 @@ function Place({ topic, row, cond: c, rate, cams, feeds, space, measured: m, pas
   </>)
 }
 
-function Net({ row, feeds, net }: P) {
+export function Net({ row, feeds, net }: P) {
   const c = row.country, n = feeds.internet
   if (!c) return <p className="quiet">None of these sources has enough readings from {row.name} to say anything.</p>
   return (<>
@@ -63,7 +63,7 @@ function Net({ row, feeds, net }: P) {
   </>)
 }
 
-function Power({ row, feeds, wx, at }: P) {
+export function Power({ row, feeds, wx, at }: P) {
   const g = row.grid, p = feeds.electricity
   if (!g) return <p className="quiet">{row.name} has no open live feed of its power mix that this page can read.</p>
   const m = g.mix[at] ?? [...g.mix].reverse().find(Boolean), t = m?.reduce((a, b) => a + b, 0) || 1, w = wx?.hours[0]
@@ -78,7 +78,7 @@ function Power({ row, feeds, wx, at }: P) {
   </>)
 }
 
-function Air({ row, air, feeds }: P) {
+export function Air({ row, air, feeds }: P) {
   if (!air) return <p className="quiet">Collecting the stations.</p>
   return (<>
     <h3>Station by station</h3>
@@ -89,13 +89,13 @@ function Air({ row, air, feeds }: P) {
   </>)
 }
 
-export function Evidence(p: P) {
+export function Evidence(p: P & {body: React.ComponentType<P>}) { const Body=p.body
   const x = useRef<HTMLButtonElement>(null)
   useEffect(() => { x.current?.focus({ preventScroll: true }) }, [])
   return (
     <aside className="evidence" aria-label={`Evidence for ${p.row.name}`}>
       <header><h2>{p.row.name}</h2><button ref={x} className="link" onClick={p.onClose}>Close</button></header>
-      <div className="body">{p.lens === 'internet' ? <Net {...p} /> : p.lens === 'electricity' ? <Power {...p} /> : p.lens === 'air' ? <Air {...p} /> : <Place {...p} />}</div>
+      <div className="body"><Body {...p} /></div>
     </aside>
   )
 }

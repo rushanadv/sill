@@ -71,3 +71,14 @@ Copy `.env.example` to `.env.local`.
 synthesised sound, `src/components` interface. `node scripts/regions.mjs` rebuilds the borders, cities and towns.
 
 Keys while watching: `V` garden or window, `L` lights, `M` sound, `Esc` back.
+
+## Interface and links
+
+The client starts in App.tsx. Home and Seat render the two screens. useFeeds, useSelectedPlace, useScene and
+useStationPass own the corresponding interactions. Each entry in src/components/modes.ts connects a feed URL,
+ranking, timeline, globe drawing, facts and evidence. Labels and topics live in src/lib/lenses.ts.
+
+src/lib/skyLink.ts reads and writes fragments. Old links such as #air still work. A selection can include a topic,
+place, garden or window and a UTC timestamp in milliseconds. The closest available forecast hour is used when
+restoring a forecast. Links contain the selected map coordinates and label. They do not archive old observations.
+Run the link and ranking checks with `npx tsx --test tests/structure.test.ts`.
