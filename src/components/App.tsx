@@ -5,7 +5,8 @@ import { Ambience } from '@/audio/ambience'
 import { FUEL, LENSES, isPlaceLens, type Row } from '@/lib/lenses'
 import { FUELS, type Lens } from '@/lib/live/types'
 import type { Mode, SkyPayload } from '@/lib/types'
-import { here, hourScore, pct } from '@/lib/words'
+import { here, hourScore, pct, plainFacts } from '@/lib/words'
+import { keepHome, nearestCity, readHome, type HomeCity } from '@/lib/home'
 import { BarsPlot, Clock, DustPlot, MixPlot, UsualPlot } from './Charts'
 import { Evidence } from './Evidence'
 import { Night } from './Night'
@@ -16,13 +17,15 @@ import { SatellitePanel } from './SatellitePanel'
 import { NearbyPlanes } from './Flights'
 import { RadioPlayer } from './Radio'
 import { Home } from './Home'
+import { Landing } from './Landing'
 import { Seat } from './Seat'
 import { useFeeds, get } from './useFeeds'
-import { useSelectedPlace } from './useSelectedPlace'
+import { placeAt, useSelectedPlace } from './useSelectedPlace'
 import { useScene } from './useScene'
 import { MODES, FIRST, rank } from './modes'
 import { readSky, withRoom, writeSky, type SkyLink } from '@/lib/skyLink'
 import { timeNow } from '@/lib/clock'
+import { sunAlt } from '@/lib/astro'
 import { plainSky, type Scene } from '@/lib/together/protocol'
 import { useTogether } from './useTogether'
 import { useSharedScene } from './useSharedScene'
@@ -38,6 +41,7 @@ const fit = (l: Row[]) => {
   }
   return o
 }
+const rowOf = (h: HomeCity) => placeAt(h.lat, h.lon, h.name, h.country)
 const lastOf = (v: (unknown | null)[]) => {
   let i = v.length - 1
   while (i > 0 && v[i] === null) i--
@@ -63,6 +67,10 @@ function useWindow(first: SkyPayload | null) {
   const [satOpen, setSatOpen] = useState(false)
   const [ambient, setAmbient] = useState(false)
   const together = useTogether()
+  /** The first page shows one sky, yours. Everything that ranks the planet is one step further in. */
+  const [opened, setOpened] = useState(true),
+    [home, setHome] = useState<HomeCity | null>(null),
+    front = opened && !together.id && !together.invite
   const [tuned, setTuned] = useState<Scene['radio']>(null)
   const onGlobe = useRef(true)
   onGlobe.current = stage === 'globe'
@@ -75,7 +83,7 @@ function useWindow(first: SkyPayload | null) {
     [frames, setFrames] = useState(0),
     playing = playAt !== null
   const topic = topics[lens],
-    mode = (isPlaceLens(lens) ? topic : 'aurora') as Mode,
+    ranked = (isPlaceLens(lens) ? topic : 'aurora') as Mode,
     onPlace = isPlaceLens(lens),
     data = feeds.sky
   const selection = useSelectedPlace(feeds, lens, topic, loaded && !ambient, engine)
@@ -87,6 +95,8 @@ function useWindow(first: SkyPayload | null) {
   }, [loaded, lens, feeds.radio, feeds.flights])
   const { picked, setPicked, follow, setFollow, spot, rows, cast, forecast, cond, offset, rate, choose, meas, net, near, cams } =
     selection
+  // At home nobody chose what to look for, so the sky itself decides
+  const mode: Mode = !front || !cond ? ranked : cond.sunAlt > -7 ? 'clear' : cond.aurora >= 5 ? 'aurora' : 'stars'
   const {
     pass,
     passSky,
@@ -109,8 +119,8 @@ function useWindow(first: SkyPayload | null) {
     swap,
     at,
   } = useScene(selection, engine, sound, stage, setStage, hour, sheet, setSheet, now, space, lens, data, mode, together.led)
-  const live = useRef({ stage, spot, feeds, lens, mode, picked })
-  live.current = { stage, spot, feeds, lens, mode, picked }
+  const live = useRef({ stage, spot, feeds, lens, mode: ranked, picked })
+  live.current = { stage, spot, feeds, lens, mode: ranked, picked }
   useEffect(() => {
     let dead = false
     const sky = initial.current
@@ -166,8 +176,8 @@ function useWindow(first: SkyPayload | null) {
     if (loaded && spot && stage === 'globe') engine.current?.focus(spot, wide)
   }, [spot?.key, wide, loaded]) // eslint-disable-line
   useEffect(() => {
-    engine.current?.setMode(mode, lens)
-  }, [mode, lens, loaded])
+    engine.current?.setMode(ranked, lens)
+  }, [ranked, lens, loaded])
   const times = MODES[lens].times(feeds, topic)
   const seen = hover ?? moment
   const indexAt = useCallback((t: number | null, ts: number[]) => {
@@ -286,7 +296,11 @@ function useWindow(first: SkyPayload | null) {
   const [journey, setJourney] = useState<Journey | undefined>()
   const [ready, setReady] = useState(false)
   useEffect(() => {
-    const link = readSky(location.hash)
+    const link = readSky(location.hash),
+      mine = readHome()
+    setHome(mine)
+    if (location.hash.length > 1) setOpened(false)
+    else if (mine) link.place = rowOf(mine)
     setJourney(link.journey)
     setLens(link.lens)
     setTopics((q) => ({ ...q, [link.lens]: link.topic }))
@@ -317,12 +331,13 @@ function useWindow(first: SkyPayload | null) {
   const time = playing ? null : moment ? moment * 1000 : hour ? (at?.time ?? null) : null
   useEffect(() => {
     if (!ready || stage === 'going' || playing) return
-    const hash = withRoom(
+    // Your own city stays out of the address until you sit down in it
+    const hash = front && stage === 'globe' ? '' : withRoom(
       writeSky({ journey, lens, topic, place: stage === 'sky' || hour ? spot : picked, view: stage === 'sky' ? view : 'globe', time }),
       together.id,
-    )
+    ) || '#sky'
     if (location.hash !== hash) history.replaceState(history.state, '', location.pathname + location.search + hash)
-  }, [journey, ready, stage, lens, topic, picked, view, hour, time, playing, spot, together.id])
+  }, [journey, ready, stage, lens, topic, picked, view, hour, time, playing, spot, together.id, front])
   // ---- sharing: a link always names the place, because tomorrow's top answer may be somewhere else
   const shown: SkyLink = { lens, topic, place: spot, view: seated ? view : 'globe', time }
   const link = (room?: string | null) => location.origin + location.pathname + withRoom(writeSky(shown), room)
@@ -374,6 +389,53 @@ function useWindow(first: SkyPayload | null) {
     }
   }
 
+  // ---- the first page
+  const elsewhere = useMemo(() => {
+    const out: { row: Row; pic: string; what: string }[] = [],
+      add = (l: Lens, topic: string, pic: string, what: (r: Row) => string) => {
+        const row = rank(l, topic, feeds, null).find((r) => r.live && !out.some((o) => o.row.key === r.key))
+        if (row) out.push({ row, pic, what: what(row) })
+      }
+    add('sky', 'aurora', 'aurora', (r) => `${pct(r.live!.now.aurora)} aurora chance`)
+    add('weather', 'snow', 'snow', () => 'Snowing now')
+    add('weather', 'rain', 'rain', () => 'Raining now')
+    add('sky', 'stars', 'meteors', () => 'Clearest night sky')
+    add('weather', 'clear', 'clear', () => 'Clear and bright')
+    return out.slice(0, 4)
+  }, [feeds.sky, feeds.weather]) // eslint-disable-line
+  const settle = (h: HomeCity, keep = true) => {
+    if (keep) keepHome(h)
+    setHome(h)
+    setPicked(rowOf(h))
+  }
+  const locate = () =>
+    new Promise<string>((done) => {
+      const no = () => done('Your location is not available. Type your city instead.')
+      if (!navigator.geolocation) return no()
+      navigator.geolocation.getCurrentPosition(
+        (p) =>
+          void nearestCity(p.coords.latitude, p.coords.longitude).then((h) => {
+            settle(h)
+            done('')
+          }, no),
+        no,
+        { timeout: 12000, maximumAge: 3600e3 },
+      )
+    })
+  const toFront = () => {
+    go('sky')
+    setTopics((q) => ({ ...q, sky: FIRST.sky }))
+    setJourney(undefined)
+    setPicked(home ? rowOf(home) : null)
+    setOpened(true)
+  }
+  const explore = () => {
+    go('sky')
+    setOpened(false)
+  }
+  useEffect(() => {
+    if (front && stage === 'globe') setHour(0)
+  }, [front, stage])
   const label = useCallback(
     (p: Row) => (el: HTMLElement | null) => {
       const m = engine.current?.labels
@@ -384,9 +446,9 @@ function useWindow(first: SkyPayload | null) {
     [],
   )
   const pins = useMemo(() => {
-    const l = rows.slice(0, 5)
+    const l = front ? elsewhere.map((e) => e.row) : rows.slice(0, 5)
     return spot && !l.some((p) => p.key === spot.key) ? [spot, ...l.slice(0, 4)] : l
-  }, [rows, spot])
+  }, [rows, spot, front, elsewhere])
   // closing the sheet hands focus back to whatever opened it
   const opener = useRef<HTMLElement | null>(null),
     openSheet = (e: { currentTarget: HTMLElement }) => {
@@ -480,7 +542,7 @@ function useWindow(first: SkyPayload | null) {
       ) as Record<Lens, string>,
     [feeds, failed],
   )
-  const lead = picked
+  const lead = front && (picked || !spot) ? 'The sky over' : picked
     ? {
         sky: 'The sky over',
         weather: 'The weather over',
@@ -509,7 +571,7 @@ function useWindow(first: SkyPayload | null) {
           clean: 'The cleanest power is made in',
           moving: 'Power is changing fastest in',
         }[topic]
-  const facts = spot ? MODES[lens].facts({ spot, at, mode, sh, hour, now, offset, det, rows }) : []
+  const facts = front && at && spot ? plainFacts({ ...at, sunAlt: hour > 0 ? at.sunAlt : sunAlt(spot.lat, spot.lon, now || at.time) }, hour > 0 ? at.time : now || at.time, offset) : spot ? MODES[lens].facts({ spot, at, mode, sh, hour, now, offset, det, rows }) : []
   const empty =
     lens === 'air' && topic === 'near' && !follow && !picked
       ? 'Which city do you want to keep an eye on? This page will remember it on this device.'
@@ -831,6 +893,37 @@ function useWindow(first: SkyPayload | null) {
       together,
       link,
       mine,
+      toFront,
+    },
+    Landing: {
+      sky,
+      spot: ready ? spot : null,
+      home,
+      atHome: !!home && spot?.key === rowOf(home).key,
+      lead: ready ? lead : 'The sky over',
+      facts: ready ? facts : [],
+      failed: cast === 'error',
+      cond,
+      loaded,
+      noGl,
+      pic,
+      cam,
+      offset,
+      pass,
+      passHidden,
+      elsewhere,
+      engine,
+      satOpen,
+      stage,
+      setSatOpen,
+      openSheet,
+      choose,
+      setPicked,
+      settle,
+      locate,
+      enter,
+      explore,
+      goHome: () => home && setPicked(rowOf(home)),
     },
     Seat: {
       idle,
@@ -872,11 +965,11 @@ function useWindow(first: SkyPayload | null) {
       mine,
     },
   }
-  return { together, link, privately, tuned, setTuned, screens, sound, canvas, engine, down, move, up, touch, pins, label, near1, net, det, mixAt, feeds }
+  return { front, together, link, privately, tuned, setTuned, screens, sound, canvas, engine, down, move, up, touch, pins, label, near1, net, det, mixAt, feeds }
 }
 export type Screens = ReturnType<typeof useWindow>['screens']
 export function App({ first }: { first: SkyPayload | null }) {
-  const { together, link, privately, tuned, setTuned, screens, sound, canvas, engine, down, move, up, touch, pins, label, near1, net, det, mixAt, feeds } = useWindow(first)
+  const { front, together, link, privately, tuned, setTuned, screens, sound, canvas, engine, down, move, up, touch, pins, label, near1, net, det, mixAt, feeds } = useWindow(first)
   const { satOpen, setSatOpen, ambient, setAmbient, journey, loaded, noGl, lens, topic, lead, setPicked, space } = screens.Home
   const { stage, spot, sheet, setSheet, mode, view, at, rate, pass, offset, forecast, meas, facts } = screens.Seat
 
@@ -954,7 +1047,7 @@ export function App({ first }: { first: SkyPayload | null }) {
               close={() => setSatOpen(false)}
             />
           )}
-        <Home {...screens.Home} sky={ambient || screens.Home.sky} />
+        {front ? <Landing {...screens.Landing} /> : <Home {...screens.Home} sky={ambient || screens.Home.sky} />}
         {sheet && spot && (
           <Evidence
             body={MODES[lens].evidence}

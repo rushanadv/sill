@@ -20,6 +20,35 @@ import { coords } from '@/lib/words'
 import { get } from './useFeeds'
 import { rateAt } from './skyFacts'
 import { rank } from './modes'
+const nearestPlace = (lat: number, lon: number): [Place, number] => {
+  let best = PLACES[0],
+    km = Infinity
+  for (const p of PLACES) {
+    const d = kmBetween(lat, lon, p.lat, p.lon)
+    if (d < km) {
+      km = d
+      best = p
+    }
+  }
+  return [best, km]
+}
+/** Anywhere on Earth as a place to sit, with trees and hills borrowed from the nearest place we know. */
+export function placeAt(lat: number, lon: number, name?: string, country?: string): Row {
+  const [near, km] = nearestPlace(lat, lon),
+    L = Math.abs(lat)
+  return {
+    ...placeRow({
+      id: `at-${lat.toFixed(2)}-${lon.toFixed(2)}`,
+      name: name ?? coords(lat, lon),
+      country: country || `${Math.round(km)} km from ${near.name}`,
+      lat,
+      lon,
+      relief: km < 250 ? near.relief : 0.35,
+      flora: km < 600 ? near.flora : L > 48 ? 'conifer' : L < 22 ? 'palm' : 'broadleaf',
+    }),
+    zoom: 1.2,
+  }
+}
 export function useSelectedPlace(feeds: Feeds, lens: Lens, topic: string, loaded: boolean, engine: React.RefObject<Engine | null>) {
   const data = feeds.sky,
     onPlace = isPlaceLens(lens),
@@ -162,33 +191,14 @@ export function useSelectedPlace(feeds: Feeds, lens: Lens, topic: string, loaded
         )
         return
       }
-      let nearP = PLACES[0],
-        km = 1e9
-      for (const p of PLACES) {
-        const d = kmBetween(lat, lon, p.lat, p.lon)
-        if (d < km) {
-          km = d
-          nearP = p
-        }
-      }
+      const [nearP, km] = nearestPlace(lat, lon)
       if (!name && km < 90) {
         setPicked({ ...placeRow(nearP), zoom: 1.2 })
         return
       }
-      const L = Math.abs(lat)
-      const p: Place = {
-        id: `at-${lat.toFixed(2)}-${lon.toFixed(2)}`,
-        name: name ?? coords(lat, lon),
-        country:
-          country ||
-          (name && regions[(engine.current?.globe?.regionAt(lat, lon) ?? 0) - 1]?.name) ||
-          `${Math.round(km)} km from ${nearP.name}`,
-        lat,
-        lon,
-        relief: km < 250 ? nearP.relief : 0.35,
-        flora: km < 600 ? nearP.flora : L > 48 ? 'conifer' : L < 22 ? 'palm' : 'broadleaf',
-      }
-      setPicked({ ...placeRow(p), zoom: 1.2 })
+      setPicked(
+        placeAt(lat, lon, name, country || (name && regions[(engine.current?.globe?.regionAt(lat, lon) ?? 0) - 1]?.name) || undefined),
+      )
     },
     [lens, topic, feeds.air, rows],
   )

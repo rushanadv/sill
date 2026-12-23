@@ -131,8 +131,8 @@ export class Globe {
             c = mix(c, rc*(0.48+0.36*I), smoothstep(0.02,0.16,I)*uRk*0.94);
             c *= 1.0 - (1.0-cov)*0.34*uRk*step(0.001,float(textureSize(uCover,0).x-1));
           }
-          float term = exp(-pow((s+0.010)/0.048,2.0));
-          c += vec3(0.50,0.17,0.06)*term*(0.03+0.20*cl);
+          float term = exp(-pow((s-0.004)/0.075,2.0));
+          c += vec3(0.46,0.21,0.09)*term*(0.025+0.065*cl);
           c += mix(vec3(0.035,0.10,0.19), vec3(0.22,0.46,0.86), dayK)*fres*0.72;
           gl_FragColor = vec4(c*uIn, 1.0);
         }`,

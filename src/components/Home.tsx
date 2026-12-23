@@ -49,6 +49,7 @@ export function Home({
   together,
   link,
   mine,
+  toFront,
 }: Screens['Home']) {
   const led = together.led,
     alone = !together.state && !together.invite
@@ -56,10 +57,10 @@ export function Home({
     <>
       <section className="home" aria-hidden={sky} inert={sky}>
         <header className="top">
-          <p className="mark">
+          <button className="mark" onClick={toFront} disabled={!alone} aria-label="Sill, back to your sky">
             <Mark />
             Sill
-          </p>
+          </button>
           <Held on={led}>
           <Search
             choices={lens === 'flights' || lens === 'radio' ? rows : undefined}
@@ -315,7 +316,7 @@ function Scale({ lens }: { lens: Lens }) {
     </figure>
   )
 }
-const Mark = () => (
+export const Mark = () => (
   <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
     <path d="M4 21V11a8 8 0 0 1 16 0v10Z" fill="none" stroke="currentColor" strokeWidth="1.5" />
     <path

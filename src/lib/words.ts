@@ -37,3 +37,10 @@ export const ago = (ms: number, now = Date.now()) => { const m = Math.max(0, Mat
 /** Clock time where the visitor is. */
 export const here = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 export const signed = (v: number, d = 0) => `${v < 0 ? '\u2212' : '+'}${Math.abs(v).toFixed(d)}`
+/** One sky in a few words, for somebody who did not come looking for anything in particular. */
+export const plainFacts = (c: Conditions, now: number, off: number) => [
+  c.snow > 0.02 ? 'Snowing' : c.rain > 0.05 ? 'Raining' : cloudWord(c.cloud).replace(/^./, (l) => l.toUpperCase()),
+  ...(c.aurora >= 5 && c.sunAlt < -7 ? [`${pct(c.aurora)} aurora chance`] : []),
+  deg(c.temp),
+  `${clock(now, off)}, ${light(c.sunAlt)}`,
+]
