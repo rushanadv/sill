@@ -119,3 +119,24 @@ h1{font-family:var(--display);font-weight:400;letter-spacing:-.028em;line-height
 .is-idle .window-choice:not(:has(.window-credit)){background:none}
 .has-sheet .window-choice{visibility:hidden}
 @media(max-aspect-ratio:1){.outside img{left:10%;width:80%;top:13%}.window-choice{top:17%;font-size:13px}}
+
+.leave-on{display:flex;align-items:center;gap:14px;margin-top:12px}
+.leave-on select,.leave-on button,.journey-controls button{color:var(--lamp);background:#09131de0;border:1px solid var(--line);border-radius:22px;min-height:40px;padding:0 14px;font:inherit;font-size:14px;cursor:pointer}
+.leave-on button{background:var(--lamp);color:#151a20}
+.ambient .home,.ambient .pins,.ambient .skip{display:none}
+.ambient .window-choice{top:auto;bottom:5%;left:auto;right:4%;transform:none;font-size:13px}
+.journey,.journey-fade{position:absolute;inset:0;z-index:3;pointer-events:none}
+.journey{background:linear-gradient(transparent 65%,rgb(2 8 18/.65))}
+.journey-controls{display:flex;gap:8px;justify-content:center;margin-top:24px;opacity:0;visibility:hidden;transition:opacity .5s}
+.awake .journey-controls,.journey-controls:focus-within{pointer-events:auto;opacity:1;visibility:visible}
+.journey-caption{position:absolute;left:6%;bottom:6%;text-shadow:0 1px 6px #000;transition:transform 20s var(--ease)}
+.journey-caption small{font:400 18px var(--text),sans-serif}
+.journey-fade{z-index:2;opacity:0;background:var(--ground);transition:opacity 2.4s var(--ease)}
+.journey-fade.dark{opacity:1}
+@media(max-width:800px){.ambient .window-choice{bottom:auto;top:14%;font-size:12px}.journey-controls button,.leave-on select,.leave-on button{font-size:13px;padding:0 10px}.journey-caption{left:8%;right:6%}}
+@media(prefers-reduced-motion:reduce){.journey-caption,.journey-fade,.journey-controls{transition:none}}
+.leave-on a{color:var(--lamp);font-size:14px;text-decoration:underline;text-underline-offset:4px}
+.journey-caption h2{font:400 clamp(30px,3vw,52px)/1.2 var(--display)}
+.journey-caption h2 small{margin-left:6px}
+.journey-caption p{font-size:15px;margin-top:5px}
+@media(max-width:760px),(max-aspect-ratio:1/1){.pins{isolation:isolate}.journey-caption h2{font-family:var(--display)}}

@@ -1,7 +1,9 @@
+import { journeys, type Journey } from './journey'
 import { LENSES, isPlaceLens, placeRow, type Row } from './lenses'
 import type { Lens } from './live/types'
 import type { View } from './types'
 export interface SkyLink {
+  journey?: Journey
   lens: Lens
   topic: string
   place: Row | null
@@ -48,7 +50,9 @@ export function readSky(hash: string): SkyLink {
   }
   const v = q.get('view'),
     t = Number(q.get('time'))
+  const journey = q.get('journey')
   return {
+    ...(journey && Object.hasOwn(journeys, journey) ? { journey: journey as Journey } : {}),
     lens,
     topic,
     place,
@@ -56,8 +60,9 @@ export function readSky(hash: string): SkyLink {
     time: Number.isSafeInteger(t) && t > 0 && t < 8640000000000000 ? t : null,
   }
 }
-export function writeSky({ lens, topic, place: p, view, time }: SkyLink) {
+export function writeSky({ journey, lens, topic, place: p, view, time }: SkyLink) {
   const q = new URLSearchParams()
+  if (journey) q.set('journey', journey)
   if (topic !== LENSES.find((l) => l.id === lens)?.topics[0].id) q.set('topic', topic)
   if (p) {
     q.set('id', p.key)

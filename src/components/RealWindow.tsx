@@ -28,11 +28,13 @@ function outageCard(img: HTMLImageElement) {
   return paper > 3150 && ink > 35
 }
 export function RealWindow({
+  automatic = false,
   engine,
   spot,
   cams,
   now,
 }: {
+  automatic?: boolean
   engine: React.RefObject<Engine | null>
   spot: Row
   cams: Cam[]
@@ -47,6 +49,9 @@ export function RealWindow({
     () => list.filter((c) => allowed(c) && fresh(c, Date.now())).sort((a, b) => priority(a) - priority(b)),
     [list, now],
   )
+  useEffect(() => {
+    if (automatic) setWanted(options.find((c) => c.kind !== 'road' || (c.km ?? Infinity) <= 20)?.id ?? null)
+  }, [automatic])
   const target = options.find((c) => c.id === wanted)
   function reset(reason = '') {
     setWanted(null)
@@ -140,9 +145,9 @@ export function RealWindow({
   return (
     <>
       <div ref={frame} className="outside" aria-hidden="true" />
-      {(options.length > 0 || message) && (
+      {(automatic ? !!picture : options.length > 0 || message) && (
         <aside className="window-choice" aria-label="Outside the glass">
-          {options.length > 0 && (
+          {!automatic && options.length > 0 && (
             <div role="group" aria-label="Window picture">
               <button aria-pressed={!wanted} onClick={() => reset()}>
                 Imagined

@@ -10,6 +10,8 @@ import { BarsPlot, Clock, DustPlot, MixPlot, UsualPlot } from './Charts'
 import { Evidence } from './Evidence'
 import { Night } from './Night'
 import { RealWindow } from './RealWindow'
+import { Ambient } from './Ambient'
+import type { Journey } from '@/lib/journey'
 import { Home } from './Home'
 import { Seat } from './Seat'
 import { useFeeds, get } from './useFeeds'
@@ -50,9 +52,10 @@ function useWindow(first: SkyPayload | null) {
   const [stage, setStage] = useState<'globe' | 'going' | 'sky'>('globe')
   const [hour, setHour] = useState(0),
     [sheet, setSheet] = useState(false)
+  const [ambient, setAmbient] = useState(false)
   const onGlobe = useRef(true)
   onGlobe.current = stage === 'globe'
-  const { feeds, failed, load, initial, space, now } = useFeeds(first, lens, engine, onGlobe)
+  const { feeds, failed, load, initial, space, now } = useFeeds(first, lens, engine, onGlobe, ambient)
   /** The moment being looked at, in unix seconds. Null means the latest reading. */
   const [moment, setMoment] = useState<number | null>(null),
     [hover, setHover] = useState<number | null>(null),
@@ -62,7 +65,7 @@ function useWindow(first: SkyPayload | null) {
     mode = (isPlaceLens(lens) ? topic : 'aurora') as Mode,
     onPlace = isPlaceLens(lens),
     data = feeds.sky
-  const selection = useSelectedPlace(feeds, lens, topic, loaded, engine)
+  const selection = useSelectedPlace(feeds, lens, topic, loaded && !ambient, engine)
   const { picked, setPicked, follow, setFollow, spot, rows, cast, forecast, cond, offset, rate, choose, meas, net, near, cams } =
     selection
   const {
@@ -264,9 +267,11 @@ function useWindow(first: SkyPayload | null) {
     return () => cancelAnimationFrame(raf)
   }, [playing]) // eslint-disable-line
   const [restore, setRestore] = useState<ReturnType<typeof readSky> | null>(null)
+  const [journey, setJourney] = useState<Journey | undefined>()
   const [ready, setReady] = useState(false)
   useEffect(() => {
     const link = readSky(location.hash)
+    setJourney(link.journey)
     setLens(link.lens)
     setTopics((q) => ({ ...q, [link.lens]: link.topic }))
     setPicked(link.place)
@@ -296,6 +301,7 @@ function useWindow(first: SkyPayload | null) {
   useEffect(() => {
     if (!ready || stage === 'going' || playing) return
     const hash = writeSky({
+      journey,
       lens,
       topic,
       place: stage === 'sky' || hour ? spot : picked,
@@ -303,7 +309,7 @@ function useWindow(first: SkyPayload | null) {
       time: moment ? moment * 1000 : hour ? (at?.time ?? null) : null,
     })
     if (location.hash !== hash) history.replaceState(history.state, '', location.pathname + location.search + hash)
-  }, [ready, stage, lens, topic, picked, view, hour, at, moment, playing, spot])
+  }, [journey, ready, stage, lens, topic, picked, view, hour, at, moment, playing, spot])
   // pointer on the canvas: drag to turn, wheel or pinch to come closer, tap to choose
   const touch = useRef(new Map<number, { x: number; y: number }>()),
     moved = useRef(0)
@@ -711,6 +717,10 @@ function useWindow(first: SkyPayload | null) {
 
   const screens = {
     Home: {
+      journey,
+      setJourney,
+      ambient,
+      setAmbient,
       sky,
       choose,
       lens,
@@ -785,21 +795,34 @@ function useWindow(first: SkyPayload | null) {
 export type Screens = ReturnType<typeof useWindow>['screens']
 export function App({ first }: { first: SkyPayload | null }) {
   const { screens, canvas, engine, down, move, up, touch, pins, label, near1, net, det, mixAt, feeds } = useWindow(first)
-  const { loaded, noGl, lens, topic, lead, setPicked, space } = screens.Home
+  const { ambient, setAmbient, journey, loaded, noGl, lens, topic, lead, setPicked, space } = screens.Home
   const { stage, spot, sheet, setSheet, mode, view, at, rate, pass, offset, forecast, meas, facts } = screens.Seat
 
   return (
     <main
-      className={`app ${loaded ? 'is-loaded' : ''} stage-${stage} ${screens.Seat.idle ? 'is-idle' : ''} ${noGl ? 'no-gl' : ''} ${sheet ? 'has-sheet' : ''}`}
+      className={`app ${ambient ? 'ambient' : ''} ${loaded ? 'is-loaded' : ''} stage-${stage} ${screens.Seat.idle ? 'is-idle' : ''} ${noGl ? 'no-gl' : ''} ${sheet ? 'has-sheet' : ''}`}
       data-lens={lens}
       data-mode={mode}
       data-view={view}
     >
+      {ambient && journey && (
+        <Ambient
+          kind={journey}
+          engine={engine}
+          data={feeds.sky}
+          now={screens.Seat.now}
+          exit={() => {
+            engine.current?.setMode(mode, lens)
+            setAmbient(false)
+          }}
+        />
+      )}
       <a className="skip" href="#choose">
         Skip to the answer
       </a>
-      {stage==='sky'&&view==='window'&&spot&&near1&&screens.Seat.hour===0&&!screens.Seat.flying&&
-        <RealWindow key={spot.key} spot={spot} engine={engine} cams={near1} now={screens.Seat.now}/>}
+      {stage === 'sky' && view === 'window' && spot && near1 && screens.Seat.hour === 0 && !screens.Seat.flying && (
+        <RealWindow key={spot.key} spot={spot} engine={engine} cams={near1} now={screens.Seat.now} />
+      )}
       <canvas
         ref={canvas}
         className="sky"
@@ -824,7 +847,7 @@ export function App({ first }: { first: SkyPayload | null }) {
           ))}
       </div>
 
-      <Home {...screens.Home} />
+      <Home {...screens.Home} sky={ambient || screens.Home.sky} />
       {sheet && spot && (
         <Evidence
           body={MODES[lens].evidence}

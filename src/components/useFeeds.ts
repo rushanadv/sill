@@ -17,6 +17,7 @@ export function useFeeds(
   lens: Lens,
   engine: React.RefObject<Engine | null>,
   onGlobe: React.RefObject<boolean>,
+  ambient: boolean,
 ) {
   const [feeds, setFeeds] = useState<Feeds>({ sky: first, weather: null, internet: null, electricity: null, air: null })
   const [failed, setFailed] = useState<Partial<Record<Lens, boolean>>>({})
@@ -36,6 +37,8 @@ export function useFeeds(
     [],
   )
 
+  const touring = useRef(ambient)
+  touring.current = ambient
   // boot
   useEffect(() => {
     let dead = false
@@ -45,7 +48,9 @@ export function useFeeds(
         .then((d) => !dead && setSpace(d))
         .catch(() => {})
     void far()
-    const tick = setInterval(() => setNow(Date.now()), 20000),
+    const tick = setInterval(() => {
+        if (!document.hidden) setNow(Date.now())
+      }, 20000),
       sky = load('sky')
     initial.current = sky
     const want = readSky(location.hash).lens
@@ -58,6 +63,10 @@ export function useFeeds(
     })
     const poll = setInterval(async () => {
       if (!onGlobe.current || document.hidden) return
+      if (touring.current) {
+        await load('sky')
+        return
+      }
       void far()
       for (const l of ORDER) {
         if (dead) return
@@ -73,9 +82,9 @@ export function useFeeds(
   // An answer that is still filling in is asked for again
   const partial = feeds[lens] && 'partial' in feeds[lens]! && (feeds[lens] as { partial: boolean }).partial
   useEffect(() => {
-    if (!partial) return
+    if (!partial || ambient || document.hidden) return
     const t = setTimeout(() => void load(lens), 12000)
     return () => clearTimeout(t)
-  }, [partial, feeds, lens, load])
+  }, [partial, feeds, lens, load, ambient])
   return { feeds, failed, load, initial, space, now }
 }

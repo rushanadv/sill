@@ -1,3 +1,5 @@
+import { writeSky } from '@/lib/skyLink'
+import { journeys, type Journey } from '@/lib/journey'
 import { credit } from '@/lib/windowCamera'
 import { LENSES } from '@/lib/lenses'
 import { type Lens, type SpacePayload } from '@/lib/live/types'
@@ -6,6 +8,9 @@ import { ago } from '@/lib/words'
 import { Search } from './Search'
 import type { Screens } from './App'
 export function Home({
+  journey,
+  setJourney,
+  setAmbient,
   sky,
   choose,
   lens,
@@ -139,6 +144,35 @@ export function Home({
                   </a>
                 </div>
               )}
+            </div>
+          )}
+          {lens === 'sky' && !noGl && (
+            <div className="leave-on">
+              <select aria-label="Journey" value={journey ?? 'best'} onChange={(e) => setJourney(e.target.value as Journey)}>
+                {Object.entries(journeys).map(([id, title]) => (
+                  <option key={id} value={id}>
+                    {title}
+                  </option>
+                ))}
+              </select>
+              <button
+                disabled={!loaded}
+                onClick={() => {
+                  setJourney(journey ?? 'best')
+                  setAmbient(true)
+                  void document.documentElement.requestFullscreen?.().catch(() => {})
+                }}
+              >
+                Leave it on
+              </button>
+              <a
+                href={'./' + writeSky({ lens: 'sky', topic: 'aurora', view: 'globe', place: null, time: null, journey: journey ?? 'best' })}
+                target="_blank"
+                rel="noreferrer"
+                aria-label="Open journey link in a new tab"
+              >
+                Link
+              </a>
             </div>
           )}
           {chart}

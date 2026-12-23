@@ -236,6 +236,7 @@ export class Engine {
   setData(d: SkyPayload) { this.globe.setData(d) }
   setMode(m: Mode, lens: Lens) { this.mode = m; this.lens = lens; if (this.globe) { this.globe.mode = m; this.globe.lens = lens } }
   zoomBy(f: number) { const g = this.globe; if (this.scene === 'globe') g.tZoom = clamp(g.tZoom * f, 1, 3.2) }
+  get lampOn() { return this.lampT > 0 }
   setLamp(on: boolean) { this.lampT = on ? 1 : 0 }
   focus(p: { lat: number; lon: number }, zoom = 1) { this.globe.face(p.lat, p.lon); this.globe.tZoom = zoom }
 

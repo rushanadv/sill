@@ -113,3 +113,18 @@ the visitor changes cameras. Metadata checks share the server cache. Sky and Phe
 outside this layer pending confirmation of redistribution terms. The site as a whole still has non-commercial
 sources. A successful image response can contain an outage notice. The Caltrans detector recognises one
 common design and cannot catch every provider's placeholder.
+
+## Leave it on
+
+In Sky, choose a journey and press Leave it on. Each link opens ready to start on a gesture.
+
+* [Follow the aurora](./#sky?journey=aurora) uses the ranked NOAA forecast in darkness.
+* [Follow the sunset](./#sky?journey=sunset) looks for a descending sun within ten degrees of the horizon.
+* [Best of right now](./#sky?journey=best) interleaves the existing Sky feed winners without repeats within a round.
+
+Visits alternate garden and window about every five minutes. The photo layer can use a recent eligible camera
+on window stops. The journey only uses ranked place conditions, with no per-stop Open-Meteo requests.
+The existing ten minute feed refresh checks Sky during a journey. Missing or expired conditions are skipped.
+The place caption shifts over time. Move the pointer, touch the screen or press a key for controls. Escape exits.
+Fullscreen and screen wake lock depend on browser support. Sound starts off. Visibility changes pause the timer
+and release the lock. On return, the current stop gets another five minutes.

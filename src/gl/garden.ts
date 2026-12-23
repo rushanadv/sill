@@ -32,7 +32,7 @@ export class Garden {
   points: THREE.PointLight[] = []
   env = { value: null as THREE.Texture | null }
   envVP = { value: new THREE.Matrix4() }
-  private trees: THREE.Object3D[] = []
+  private trees: THREE.Mesh[] = []
   private terrain?: THREE.Mesh
   private steam: THREE.Points
   private texCache = new Map<string, THREE.Texture>()
@@ -282,9 +282,12 @@ export class Garden {
 
   /** Every place gets its own skyline. */
   build(seed: number, relief: number, flora: Flora, cold: boolean) {
-    this.terrain?.geometry.dispose()
-    if (this.terrain) this.far.remove(this.terrain)
-    for (const t of this.trees) this.far.remove(t)
+    for (const t of [this.terrain, ...this.trees]) {
+      if (!t) continue
+      this.far.remove(t)
+      t.geometry.dispose()
+      for (const material of Array.isArray(t.material) ? t.material : [t.material]) material.dispose()
+    }
     this.trees = []
     this.terrain = this.makeTerrain(seed, relief, flora)
     this.far.add(this.terrain)
