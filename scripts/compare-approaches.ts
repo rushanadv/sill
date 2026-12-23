@@ -18,7 +18,7 @@ async function independent(a: Airport) {
           '&lomax=' +
           (lon + 0.55),
         11000,
-        { headers: { 'user-agent': 'AuroraWindow/1.0' } },
+        { headers: { 'user-agent': 'Sill/1.0' } },
       )
       if (!Array.isArray(x.states)) throw Error('No map data')
       const planes: Plane[] = []

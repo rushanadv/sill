@@ -8,10 +8,10 @@ const url = process.env.NEXT_PUBLIC_SITE_URL ?? (process.env.VERCEL_PROJECT_PROD
 
 export const metadata: Metadata = {
   metadataBase: new URL(url),
-  title: 'Aurora Window: what the planet is doing right now',
+  title: 'Sill: what the planet is doing right now',
   description: 'Live aurora, rain, internet drops, electricity and air on one globe. See the top answer for each, replay the last day, and watch any sky from a garden or a window.',
   alternates: { canonical: '/' },
-  openGraph: { title: 'Aurora Window', description: 'What the planet is doing right now, and the best sky to sit under tonight.', type: 'website', images: ['/og.jpg'] },
+  openGraph: { title: 'Sill', description: 'What the planet is doing right now, and the best sky to sit under tonight.', type: 'website', images: ['/og.jpg'] },
   twitter: { card: 'summary_large_image' },
 }
 export const viewport: Viewport = { themeColor: '#04080f', width: 'device-width', initialScale: 1, viewportFit: 'cover' }

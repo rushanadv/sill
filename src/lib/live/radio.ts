@@ -7,7 +7,7 @@ import { kmBetween } from '../places'
 import { deduplicate, stationUrl, scoreCity, type Station, type RadioCity, type Headline } from '../radio'
 import { json, live } from './cache'
 const day = 86400000
-const headers = { 'user-agent': 'AuroraWindow/1.0' }
+const headers = { 'user-agent': 'Sill/1.0' }
 const mirrors = () =>
   live('radio-mirrors', day, async () => {
     const names = await resolveSrv('_api._tcp.radio-browser.info')

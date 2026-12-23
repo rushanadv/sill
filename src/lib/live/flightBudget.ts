@@ -7,7 +7,7 @@ const quota = globalThis as typeof globalThis & { flightWrites?: Promise<unknown
 export function reserve() {
   const check = async () => {
     const today = Math.floor(Date.now() / 86400000)
-    const dir = join(tmpdir(), 'aurora-window')
+    const dir = join(tmpdir(), 'sill')
     await mkdir(dir, { recursive: true })
     const file = join(dir, 'flight-usage-' + today)
     const count = (

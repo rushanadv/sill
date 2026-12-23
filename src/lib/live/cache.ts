@@ -5,7 +5,7 @@ import path from 'node:path'
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Box = { v?: any; t: number; p?: Promise<any>; bad?: number; tried?: boolean }
 const boxes: Map<string, Box> = ((globalThis as any).__live ??= new Map())
-const DIR = path.join(os.tmpdir(), 'aurora-window')
+const DIR = path.join(os.tmpdir(), 'sill')
 const file = (k: string) => path.join(DIR, k.replace(/[^a-z0-9-]/gi, '_') + '.json')
 
 async function recall(key: string, b: Box) {

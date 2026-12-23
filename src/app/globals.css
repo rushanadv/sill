@@ -94,8 +94,8 @@ h1{font-family:var(--display);font-weight:400;letter-spacing:-.028em;line-height
 @media (max-width:1340px) and (min-width:761px) and (min-aspect-ratio:1/1){ .rest li:nth-child(n+5){display:none} }
 @media (max-width:1100px) and (min-width:761px) and (min-aspect-ratio:1/1){ .rest li:nth-child(n+4){display:none} }
 /* short laptop screens: the topics move up beside the name, so the answer keeps its room */
-@media (max-height:830px) and (min-width:761px) and (min-aspect-ratio:1/1){
-  .home{padding-top:16px;padding-bottom:14px} .topics{position:absolute;top:19px;left:calc(var(--pad) + 214px);margin:0;flex-wrap:nowrap;white-space:nowrap}
+@media (max-height:930px) and (min-width:761px) and (min-aspect-ratio:1/1){
+  .home{padding-top:16px;padding-bottom:14px} .topics{position:absolute;top:19px;left:calc(var(--pad) + 112px);margin:0;flex-wrap:nowrap;white-space:nowrap}
   .doors{gap:16px;margin-top:16px} .door .cap{font-size:15.5px;margin-top:8px} .rest{margin-top:12px} .rest button{padding-top:8px}
 }
 @media (max-height:760px) and (min-width:761px) and (min-aspect-ratio:1/1){ .where,[data-lens] .where{font-size:clamp(52px,12vh,84px)} .lead{font-size:clamp(24px,4.6vh,32px)} .facts{margin-top:8px} .door small,.readout .fine{display:none} .say{align-self:start;padding-top:14px} .low{align-self:end} .door .pic{aspect-ratio:4/4.1} .rest small{display:inline;margin-left:0} }

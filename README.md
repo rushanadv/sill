@@ -1,4 +1,4 @@
-# Aurora Window
+# Sill
 
 What the planet is doing right now, on one globe. Pick a mode, get a ranked answer, open the evidence, replay the
 day. In Sky and Weather you can also go there: sit in the garden or stay by the window.
@@ -164,7 +164,7 @@ navigation, geostationary and highly elliptical orbits. Run all checks with `npx
 
 [Radio Browser](https://api.radio-browser.info/) publishes public domain metadata for commercial and
 non-commercial software. It grants no rights to the broadcasts themselves. The server discovers mirrors
-through DNS SRV, randomises them, identifies itself as AuroraWindow/1.0 and keeps the trimmed directory
+through DNS SRV, randomises them, identifies itself as Sill/1.0 and keeps the trimmed directory
 for a day. It reports successful plays using the [click endpoint](https://api.radio-browser.info/howto).
 The app neither records nor relays audio. Playback connects the listener to the broadcaster, which can see
 their IP. Native HLS or hls.js (Apache 2.0) handles playlists. Regional blocks and browser policies can prevent playback.

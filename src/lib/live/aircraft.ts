@@ -73,7 +73,7 @@ export const adsb: AircraftSource = {
         try {
           await reserve()
           const r = await get('https://api.adsb.lol/v2/point/' + a.lat.toFixed(4) + '/' + a.lon.toFixed(4) + '/20', 12000, {
-            headers: { 'user-agent': 'AuroraWindow/1.0' },
+            headers: { 'user-agent': 'Sill/1.0' },
             redirect: 'error',
           })
           const j = await r.json(),

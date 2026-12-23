@@ -58,7 +58,7 @@ export function Home({
         <header className="top">
           <p className="mark">
             <Mark />
-            Aurora Window
+            Sill
           </p>
           <Held on={led}>
           <Search
