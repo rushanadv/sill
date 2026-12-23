@@ -9,6 +9,7 @@ import { here, hourScore, pct } from '@/lib/words'
 import { BarsPlot, Clock, DustPlot, MixPlot, UsualPlot } from './Charts'
 import { Evidence } from './Evidence'
 import { Night } from './Night'
+import { RealWindow } from './RealWindow'
 import { Home } from './Home'
 import { Seat } from './Seat'
 import { useFeeds, get } from './useFeeds'
@@ -797,6 +798,8 @@ export function App({ first }: { first: SkyPayload | null }) {
       <a className="skip" href="#choose">
         Skip to the answer
       </a>
+      {stage==='sky'&&view==='window'&&spot&&near1&&screens.Seat.hour===0&&!screens.Seat.flying&&
+        <RealWindow key={spot.key} spot={spot} engine={engine} cams={near1} now={screens.Seat.now}/>}
       <canvas
         ref={canvas}
         className="sky"

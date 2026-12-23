@@ -50,6 +50,7 @@ export interface EngineInfo { facing: string; facingAz: number; moonUp: boolean;
 type State = Omit<Conditions, 'time' | 'windDir'> & { time: number }
 
 export class Engine {
+  realWindow = false
   renderer: THREE.WebGLRenderer
   globe!: Globe
   // the page may choose a mode before the globe has been built
@@ -110,7 +111,7 @@ export class Engine {
   private dead = false
 
   constructor(private canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false })
+    this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, premultipliedAlpha: false, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false })
     this.renderer.autoClear = false
     this.renderer.toneMapping = THREE.NoToneMapping
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace
@@ -181,9 +182,9 @@ export class Engine {
     env.frustumCulled = false; this.envScene.add(env)
 
     this.finalMat = new THREE.ShaderMaterial({
-      uniforms: { uT: { value: null }, uExp: { value: 1 }, uTime: { value: 0 }, uVeil: { value: 0 }, uVeilCol: { value: new THREE.Color(0.42, 0.52, 0.64) }, uDark: { value: 1 }, uNoise: this.S.uNoise, uAsp: { value: 1 }, uDesat: { value: 0 } },
+      uniforms: { uReal: {value: false}, uT: { value: null }, uExp: { value: 1 }, uTime: { value: 0 }, uVeil: { value: 0 }, uVeilCol: { value: new THREE.Color(0.42, 0.52, 0.64) }, uDark: { value: 1 }, uNoise: this.S.uNoise, uAsp: { value: 1 }, uDesat: { value: 0 } },
       depthTest: false, depthWrite: false, vertexShader: `varying vec2 vUv; void main(){ vUv=position.xy*0.5+0.5; gl_Position=vec4(position.xy,0.0,1.0);} `,
-      fragmentShader: /* glsl */ `uniform sampler2D uT,uNoise; uniform float uExp,uTime,uVeil,uDark,uAsp,uDesat; uniform vec3 uVeilCol; varying vec2 vUv;
+      fragmentShader: /* glsl */ `uniform bool uReal; uniform sampler2D uT,uNoise; uniform float uExp,uTime,uVeil,uDark,uAsp,uDesat; uniform vec3 uVeilCol; varying vec2 vUv;
         vec3 film(vec3 x){ x*=0.92; return clamp((x*(2.43*x+0.06))/(x*(2.30*x+0.62)+0.115),0.0,1.0); }
         void main(){ vec2 q=(vUv-0.5)*vec2(uAsp,1.0); float r=length(q);
           vec3 c=texture(uT,vUv).rgb;
@@ -192,10 +193,15 @@ export class Engine {
           if(uVeil>0.001){ float a=atan(q.y,q.x); float n=texture(uNoise,vec2(a*0.3183*0.5,0.24/(r+0.16)+uTime*0.20)).r*0.6+texture(uNoise,q*0.34/(0.25+uVeil)+uTime*0.03).g*0.5; float k=smoothstep(1.0-uVeil*1.35,1.42-uVeil*1.35,n+0.32*(1.0-r)); k=mix(k,smoothstep(0.0,1.0,uVeil),0.65); c=mix(c,uVeilCol*(0.55+0.7*n),k); }
           c=film(c); c=pow(c,vec3(1.0/2.2)); c=mix(c,c*c*(3.0-2.0*c),0.42);
           float g=fract(sin(dot(gl_FragCoord.xy+fract(uTime)*91.0,vec2(12.9898,78.233)))*43758.5453)-0.5; c+=g*0.016;
-          c*=uDark; gl_FragColor=vec4(c,1.0);} `,
+          c*=uDark; gl_FragColor=vec4(c,uReal ? mix(texture(uT,vUv).a,1.0,max(uVeil,1.0-uDark)) : 1.0);} `,
     })
     this.fsMesh = new THREE.Mesh(quadGeo, this.finalMat); this.fsMesh.frustumCulled = false; this.fsScene.add(this.fsMesh)
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.42, 0.72, 0.62)
+    // Add bloom to RGB only. Preserve the glass opacity in the multisampled room target.
+    Object.assign(this.bloom.blendMaterial, {
+      blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor,
+      blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+    })
     this.bloom.renderToScreen = false
   }
 
@@ -454,6 +460,7 @@ export class Engine {
       }
     } else src = this.renderSky(dt)
     this.bloom.strength = this.scene === 'globe' ? 0.34 : this.view === 'window' ? 0.34 : 0.42
+    U.uReal.value = src === this.rtIn && this.realWindow
     this.bloom.render(R, src, src, dt, false)
     U.uT.value = src.texture; U.uTime.value = this.time; U.uVeil.value = fx.veil; U.uDark.value = fx.dark
     R.setRenderTarget(null); R.render(this.fsScene, this.cam)
@@ -529,6 +536,7 @@ export class Engine {
     const am = S.uAmb.value as THREE.Vector3, ky = S.uKeyCol.value as THREE.Vector3
     const sc = new THREE.Color(am.x + ky.x * 0.25, am.y + ky.y * 0.25, am.z + ky.z * 0.25), pow = Math.max(sc.r, sc.g, sc.b); sc.multiplyScalar(1 / Math.max(pow, 1e-4))
     const c = this.cur
+    this.interior.real = this.realWindow
     this.interior.update(dt, this.time, { rain: c.rain, snow: c.snow, temp: c.temp, lamp, skyCol: sc, skyPow: pow, look: { x: L.px, y: L.py }, pitch: L.pitch + L.py * 0.006 + fx.tilt * 0.4, yaw: L.yaw - L.px * 0.012, fogged: clamp(ss(10 - c.temp, 0, 22) * 0.26 + (c.rain > 0.05 ? 0.34 : 0), 0, 0.62) })
     R.setRenderTarget(this.rtIn); R.setClearColor(0, 1); R.clear(); R.render(this.interior.scene, this.interior.camera)
     return this.rtIn

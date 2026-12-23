@@ -1,4 +1,5 @@
 'use client'
+import {credit} from '@/lib/windowCamera'
 import { useEffect, useMemo, useState } from 'react'
 import type { Cam } from '@/lib/live/types'
 import { ago, here } from '@/lib/words'
@@ -17,7 +18,7 @@ export function Camera({ cam }: { cam: Cam }) {
       {list.length > 2 && (
         <div className="reel"><button className="link" onClick={() => { if (!play && i >= list.length - 1) setI(0); setPlay(!play) }}>{play ? 'Stop' : 'Play'}</button><input type="range" min={0} max={list.length - 1} value={i} onChange={(e) => { setPlay(false); setI(+e.target.value) }} aria-label="Time of the picture" aria-valuetext={here(f.t)} style={{ '--p': `${(i / (list.length - 1)) * 100}%` } as React.CSSProperties} /></div>
       )}
-      <figcaption><b>{cam.name}</b><span>{here(f.t)}, {ago(f.t)}. {cam.km} km away. <a href={cam.link} target="_blank" rel="noreferrer">{cam.credit}</a></span></figcaption>
+      <figcaption><b>{cam.name}</b><span>{here(f.t)}, {ago(f.t)}. {cam.km} km away. <a href={cam.link} target="_blank" rel="noreferrer">{credit(cam)}</a></span></figcaption>
     </figure>
   )
 }

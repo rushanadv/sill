@@ -103,3 +103,19 @@ h1{font-family:var(--display);font-weight:400;letter-spacing:-.028em;line-height
 .lost{height:100%;display:grid;place-content:center start;padding:var(--pad);background:url(/views/snow-garden.webp) 50% 30%/cover;background-color:#1a2333;background-blend-mode:multiply} .lost h1{font-size:clamp(56px,10vw,140px);margin-left:-.04em} .lost p{margin:14px 0 22px;font-size:18px} .lost a{color:var(--lamp);font-size:18px;text-underline-offset:5px;width:fit-content}
 .wind{font-size:15px;line-height:1.45;color:var(--muted);margin-bottom:16px;max-width:44ch} .wind b{font-weight:500;color:var(--ink)}
 .craft{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin-top:8px} .craft button{color:var(--lamp);padding:6px 0;text-decoration:underline;text-decoration-color:rgb(244 184 119/.5);text-underline-offset:5px;transition:text-decoration-color .3s} .craft button:hover{text-decoration-color:var(--lamp)} .craft span{color:var(--muted);font-size:15px}
+
+.outside{position:absolute;inset:0;background:#101b26;pointer-events:none}
+.outside img{position:absolute;left:15%;top:10%;width:70%;height:70%;object-fit:contain}
+.outside .soft{filter:blur(.65px)}
+.window-choice{position:absolute;z-index:2;top:12%;left:50%;transform:translateX(-50%);max-width:94%;width:max-content;text-align:center;background:#07121de6;border-radius:14px;padding:6px 12px;font-size:14px;color:var(--ink)}
+.window-choice button{min-height:40px;padding:0 12px;color:var(--lamp);border-radius:22px}
+.window-choice button[aria-pressed=true]{background:var(--lamp);color:#141c22}
+.window-choice a,.door.real a{color:var(--lamp);text-decoration:underline;text-underline-offset:3px}
+.window-credit{padding:5px;line-height:1.6}
+.door.real button{width:100%;text-align:left}
+.door.real a{font-size:13px;display:block;margin-top:5px}
+.door.real .pic img{object-fit:contain}
+.is-idle .window-choice [role=group]{display:none}
+.is-idle .window-choice:not(:has(.window-credit)){background:none}
+.has-sheet .window-choice{visibility:hidden}
+@media(max-aspect-ratio:1){.outside img{left:10%;width:80%;top:13%}.window-choice{top:17%;font-size:13px}}

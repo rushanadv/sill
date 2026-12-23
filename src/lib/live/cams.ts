@@ -1,3 +1,4 @@
+import {allowed,secureUrl,priority} from '../windowCamera'
 import { kmBetween } from '@/lib/places'
 import { get, json, live, pool } from './cache'
 import type { Cam, Frame } from './types'
@@ -147,14 +148,18 @@ async function windy(lat: number, lon: number, reach: number): Promise<Cam[]> {
 }
 
 /** A view of the sky or of open country is worth a longer reach than a motorway. */
-const nudge = (c: Cam) => (c.kind === 'allsky' ? 90 : c.kind === 'nature' ? 20 : 0)
+
 
 /** The nearest working cameras, each with the time its picture was taken. Pictures older than three hours are left out. */
 export async function camsNear(lat: number, lon: number, reach = 150, want = 3): Promise<Cam[]> {
   const [open, web] = await Promise.all([allCams(), windy(lat, lon, reach).catch(() => [])])
-  const near = [...open, ...web].map((c) => ({ ...c, km: Math.round(kmBetween(lat, lon, c.lat, c.lon)) })).filter((c) => c.km <= (c.kind === 'allsky' ? Math.max(reach, 260) : reach)).sort((a, b) => a.km - nudge(a) - (b.km - nudge(b))).slice(0, want + 7)
-  const full = await pool(near, 5, async (c) => ({ ...c, taken: c.taken ?? (await shot(c)) }))
-  const ok = full.filter((c): c is NonNullable<typeof c> => !!c?.taken && Date.now() - c.taken < 3 * 3600e3).slice(0, want)
-  const fr = await pool(ok, 2, (c) => live(`frames-${c.id}`, 300e3, () => frames(c)))
-  return ok.map((c, i) => ({ ...c, frames: fr[i] ?? [] }))
+  const sorted = [...open, ...web].map((c) => ({ ...c, km: Math.round(kmBetween(lat, lon, c.lat, c.lon)) })).filter((c) => secureUrl(c.link) && secureUrl(c.img) && typeof c.name==="string" && c.km <= (c.kind === 'allsky' ? Math.max(reach, 260) : reach)).sort((a,b)=>a.km-b.km)
+  // Reserve probes for close cameras even when a whole network of scenic sites is offline.
+  const scenic = sorted.filter(c=>priority(c)<2).sort((a,b)=>priority(a)-priority(b))
+  const near = [...new Set([...sorted.slice(0, want+2), ...scenic.slice(0, 5)])]
+  const full = await pool(near, 5, async (c) => ({ ...c, taken: c.taken ?? (await live("shot-"+c.id,180e3,()=>shot(c))) }))
+  const ok = full.filter((c): c is NonNullable<typeof c> => !!c?.taken && c.taken<=Date.now() && Date.now() - c.taken < 3 * 3600e3).sort((a,b)=>priority(a)-priority(b)||a.km-b.km)
+  const chosen = [...new Set([...ok.slice(0,want),...ok.filter(allowed).slice(0,2),...ok.filter(c=>allowed(c)&&c.kind==='road').slice(0,2)])]
+  const fr = await pool(chosen, 2, (c) => live(`frames-${c.id}`, 300e3, () => frames(c)))
+  return chosen.map((c, i) => ({ ...c, frames: (fr[i] ?? []).filter(f=>secureUrl(f.url)) }))
 }

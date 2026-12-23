@@ -1,3 +1,4 @@
+import { credit } from '@/lib/windowCamera'
 import { LENSES } from '@/lib/lenses'
 import { type Lens, type SpacePayload } from '@/lib/live/types'
 import type { View } from '@/lib/types'
@@ -117,21 +118,26 @@ export function Home({
                 </button>
               ))}
               {cam && (
-                <button className={`door real ${cam.kind}`} onClick={openSheet}>
-                  <span className="pic" aria-hidden="true">
-                    <img
-                      key={cam.id}
-                      src={cam.img}
-                      alt=""
-                      referrerPolicy="no-referrer"
-                      onError={() => setDud((q) => new Set(q).add(cam.id))}
-                    />
-                  </span>
-                  <span className="cap">See the real camera</span>
-                  <small>
-                    {cam.km} km away, {ago(cam.taken ?? 0, now || Date.now())}
-                  </small>
-                </button>
+                <div className={`door real ${cam.kind}`}>
+                  <button onClick={openSheet}>
+                    <span className="pic" aria-hidden="true">
+                      <img
+                        key={cam.id}
+                        src={cam.img}
+                        alt=""
+                        referrerPolicy="no-referrer"
+                        onError={() => setDud((q) => new Set(q).add(cam.id))}
+                      />
+                    </span>
+                    <span className="cap">See the real camera</span>
+                    <small>
+                      {cam.km} km away, {ago(cam.taken ?? 0, now || Date.now())}
+                    </small>
+                  </button>
+                  <a href={cam.link} target="_blank" rel="noreferrer">
+                    {credit(cam)}
+                  </a>
+                </div>
               )}
             </div>
           )}

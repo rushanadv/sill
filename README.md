@@ -82,3 +82,34 @@ src/lib/skyLink.ts reads and writes fragments. Old links such as #air still work
 place, garden or window and a UTC timestamp in milliseconds. The closest available forecast hour is used when
 restoring a forecast. Links contain the selected map coordinates and label. They do not archive old observations.
 Run the link and ranking checks with `npx tsx --test tests/structure.test.ts`.
+
+## Real window
+
+At the current hour, choose Window, then Real when a recent eligible picture is available. Select the camera
+name for the unobstructed image or the owner for its site. Room lighting and glass weather are simulated
+from the selected place. The photograph can be some distance away. Its age uses the owner's timestamp or
+Last-Modified, which may describe publication rather than exposure. Pictures expire after three hours.
+The browser requests the original image directly. No image proxy, recording or WebGL texture is involved.
+A full frame is fitted without cropping, so portrait windows can have space above and below the picture.
+
+The window uses a narrower list than the existing evidence panel. This project adds no paid source or key.
+The following policies apply to the window layer.
+
+* [Caltrans CWWP2](https://dot.ca.gov/programs/traffic-operations/traveler-information/cwwp) provides
+  travel information including CCTV for public, agency, media and commercial use under the
+  [state conditions](https://dot.ca.gov/conditions-of-use). Credit Caltrans. No separate open licence assumed.
+* [WSDOT](https://wsdot.wa.gov/about/policies/use-travel-information) retains ownership and allows
+  informational display subject to revocation. Use “Camera image provided by WSDOT”, preserve the original,
+  avoid misleading alterations and imply no endorsement. No separate commercial ban stated.
+* [USGS](https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits) authored imagery
+  is US public domain, including commercial reuse. Credit US Geological Survey. Third-party rights are excluded.
+* [NOAA NDBC buoy cameras](https://www.ndbc.noaa.gov/buoycams.shtml) are generally daylight only.
+  [NWS terms](https://www.weather.gov/disclaimer) allow public domain reuse including commercial use unless
+  otherwise marked. Credit NOAA National Data Buoy Center, preserve marks and avoid implying endorsement.
+
+No numerical quotas were identified on those policy pages. The window checks road metadata every five minutes
+and buoy or river metadata hourly while visible. It only requests another image when its timestamp changes or
+the visitor changes cameras. Metadata checks share the server cache. Sky and PhenoCam photography remain
+outside this layer pending confirmation of redistribution terms. The site as a whole still has non-commercial
+sources. A successful image response can contain an outage notice. The Caltrans detector recognises one
+common design and cannot catch every provider's placeholder.

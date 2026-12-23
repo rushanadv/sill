@@ -27,6 +27,7 @@ export class Interior {
   candle = new THREE.PointLight(0xffb274, 1, 6, 1.6)
   lamp = new THREE.PointLight(0xffc08a, 1, 9, 1.4)
   private room: THREE.Group | null = null
+  set real(value: boolean) { this.gu.uReal.value = value }
   private gu: U
   private flameU: U = { uTime: { value: 0 }, uOn: { value: 1 } }
   private glow: THREE.Sprite
@@ -41,6 +42,7 @@ export class Interior {
 
   constructor(private u: U, outdoor: { value: THREE.Texture | null }) {
     this.gu = {
+      uReal: {value: false},
       ...u, uOut: outdoor, uDrops: { value: null }, uWipe: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uSize: { value: new THREE.Vector2(1, 1) }, uPanes: { value: new THREE.Vector2(3, 2) },
       uSteam: { value: 0 }, uFrost: { value: 0 }, uWet: { value: 0 }, uCandle: { value: new THREE.Vector2() }, uFlick: { value: 1 },
     }
@@ -220,7 +222,7 @@ void main(){ vec3 V=normalize(vW-cameraPosition); float g=texture(uNoise,vec2(vW
   float F=0.05+0.95*pow(1.0-max(dot(-V,vec3(0.0,1.0,0.0)),0.0),4.0); s/=1.0+dot(s,vec3(0.33))*0.8; gl_FragColor=vec4(s*F*bar*in0*0.62*(1.0-smoothstep(0.30,0.48,d)*0.5),1.0); }`
 
 const GLASS = /* glsl */ `
-uniform sampler2D uOut,uDrops,uWipe,uNoise; uniform vec2 uRes,uSize,uPanes,uCandle; uniform float uSteam,uFrost,uWet,uFlick,uSnow,uTime; uniform vec3 uAmb,uKeyCol; varying vec2 vUv;
+uniform bool uReal; uniform sampler2D uOut,uDrops,uWipe,uNoise; uniform vec2 uRes,uSize,uPanes,uCandle; uniform float uSteam,uFrost,uWet,uFlick,uSnow,uTime; uniform vec3 uAmb,uKeyCol; varying vec2 vUv;
 vec3 soft(vec2 uv,float r){ vec3 s=vec3(0.0); float w=0.0; float asp=uRes.y/uRes.x; for(int i=0;i<14;i++){ float f=float(i)+0.5; float a=f*2.39996; float q=sqrt(f/14.0); vec2 o=vec2(cos(a)*asp,sin(a))*q*r; float k=1.0-q*0.5; s+=textureLod(uOut,clamp(uv+o,0.001,0.999),max(0.0,log2(r*uRes.y*0.30))).rgb*k; w+=k; } return s/w; }
 void main(){
   vec2 suv=gl_FragCoord.xy/uRes; vec2 m=vUv*uSize; vec2 pane=fract(vUv*uPanes); vec2 pid=floor(vUv*uPanes); vec2 ps=uSize/uPanes; vec2 pm=pane*ps;
@@ -235,15 +237,22 @@ void main(){
   vec3 warm=vec3(1.0,0.50,0.18)*uFlick;
   float cd=length((vUv-uCandle)*vec2(uSize.x/uSize.y,1.0));
   vec3 c=mix(sharp,blur*0.94+uAmb*0.10,fog);
+  if(uReal){ c=uAmb*0.28+vec3(0.08,0.11,0.16)*fog; blur=uAmb; }
   c+=warm*fog*(0.010+0.055*exp(-cd*3.2));
   // the room, faintly, in the glass
   c+=warm*(exp(-cd*cd*2600.0)*0.42+exp(-cd*7.0)*0.020+0.0025);
   // a lamp and its shade somewhere behind you
   { vec2 l=(vUv-vec2(0.845,0.70)+wav*3.0)*vec2(uSize.x/uSize.y,1.0); float hw=mix(0.105,0.066,clamp(l.y/0.13+0.5,0.0,1.0)); float sh=smoothstep(hw+0.010,hw-0.012,abs(l.x))*smoothstep(0.075,0.060,abs(l.y)); float st=smoothstep(0.006,0.002,abs(l.x))*smoothstep(-0.30,-0.29,l.y)*step(l.y,-0.06);
     c+=warm*vec3(1.0,1.15,1.3)*(sh*(0.030+0.030*exp(-dot(l,l)*160.0))+st*0.006+0.010*exp(-dot(l,l)*9.0)); }
+  float opacity=0.035+fog*0.22+min(0.32,c.r*1.9);
   // drops
   if(da>0.0){ vec2 o=-nrm*vec2(0.055,0.085)*(0.5+0.6*dr.b); vec3 rf=textureLod(uOut,clamp(suv+o,0.002,0.998),1.5).rgb; float rim=smoothstep(0.55,1.0,length(nrm)); 
     vec3 dc=rf*(1.12-0.55*rim*smoothstep(-0.2,0.8,nrm.y)); dc+=(blur*0.5+uAmb*0.5)*pow(max(dot(normalize(vec3(nrm,0.75)),normalize(vec3(0.25,0.75,0.6))),0.0),26.0)*1.6; dc+=warm*0.13*pow(max(dot(normalize(vec3(nrm,0.6)),normalize(vec3(-0.6,-0.45,0.6))),0.0),16.0);
+    if(uReal){
+      float glint=pow(max(dot(normalize(vec3(nrm,0.65)),normalize(vec3(0.3,0.65,0.7))),0.0),16.0);
+      dc=uAmb*0.32+vec3(0.8,0.9,1.0)*glint+warm*rim*0.12;
+      opacity+=da*(0.14+0.24*rim+0.5*glint);
+    }
     c=mix(c,dc,da); }
   // frost ferns creeping in from the bars
   if(uFrost>0.01){
@@ -252,10 +261,10 @@ void main(){
     float vein=pow(a1,7.0)*0.75+pow(a2,6.0)*0.60+pow(a3,5.0)*0.45; float corner=smoothstep(0.68*min(ps.x,ps.y),0.0,length(vec2(ex,ey)));
     float reach=uFrost*clamp(min(ps.x,ps.y)/0.62,0.30,1.0)*(0.045+0.15*corner*corner)*(0.45+1.25*nz.g)*(1.20-0.55*vUv.y); float k=clamp(1.0-edge/max(reach,1e-3),0.0,1.0);
     float f=smoothstep(0.0,0.62,k*1.15+(vein-0.45)*0.75*smoothstep(0.0,0.25,k)); 
-    vec3 fc=blur*(0.70+0.35*vein)+uAmb*(0.30+0.95*vein)+uKeyCol*0.12*vein+warm*0.09*vein*exp(-cd*2.6); c=mix(c,fc,f*(0.35+0.55*smoothstep(0.15,0.8,vein+k*0.45))); }
+    opacity+=f*0.62; vec3 fc=blur*(0.70+0.35*vein)+uAmb*(0.30+0.95*vein)+uKeyCol*0.12*vein+warm*0.09*vein*exp(-cd*2.6); c=mix(c,fc,f*(0.35+0.55*smoothstep(0.15,0.8,vein+k*0.45))); }
   // snow banked against the panes
   float sn=smoothstep(0.12,0.7,uSnow); if(sn>0.0){ float hgt=(pid.y<0.5?0.060:0.020)*sn*(0.55+0.55*texture(uNoise,vec2(m.x*0.55+pid.y*0.3,0.2)).r+0.45*pow(abs(pane.x*2.0-1.0),3.0)); float k=smoothstep(hgt+0.0035,hgt-0.002,pm.y); float dp=clamp((hgt-pm.y)/max(hgt,0.001),0.0,1.0);
-    vec3 sc=vec3(0.80,0.88,0.97)*(uAmb*(1.25-0.7*dp)+uKeyCol*0.35*(1.0-dp))+warm*0.045*exp(-cd*2.2)*(0.5+dp); sc*=0.88+0.24*nf.g; c=mix(c,sc,k*sn); }
+    vec3 sc=vec3(0.80,0.88,0.97)*(uAmb*(1.25-0.7*dp)+uKeyCol*0.35*(1.0-dp))+warm*0.045*exp(-cd*2.2)*(0.5+dp); opacity+=k*sn*0.85; sc*=0.88+0.24*nf.g; c=mix(c,sc,k*sn); }
   c*=0.93+0.07*smoothstep(0.0,0.05,edge);
-  gl_FragColor=vec4(c,1.0);
+  gl_FragColor=vec4(c,uReal?min(0.94,opacity):1.0);
 }`
