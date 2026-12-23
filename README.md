@@ -1,0 +1,73 @@
+# Aurora Window
+
+What the planet is doing right now, on one globe. Pick a mode, get a ranked answer, open the evidence, replay the
+day. In Sky and Weather you can also go there: sit in the garden or stay by the window.
+
+    npm install
+    npm run dev        # http://localhost:3210
+
+No keys are needed.
+
+## Modes and where the numbers come from
+
+| Mode | Answer | Sources |
+|---|---|---|
+| Sky | Best aurora, stargazing and meteors | NOAA OVATION, Kp forecast, solar wind, hemispheric power and storm notices, Open-Meteo, IMO shower list, CelesTrak (Space Station), airport readings, sky cameras |
+| Weather | Moving rain, snow, clear skies | RainViewer radar, Open-Meteo, airport readings (aviationweather.gov), cameras |
+| Internet | Biggest drops against usual | IODA (routes, probing, Google traffic, background traffic), RIPE Atlas, RIPEstat routing |
+| Electricity | Lowest carbon, changing fastest | Energy-Charts, NESO (Great Britain), CAISO, NYISO |
+| Air | Biggest changes, near a city, India | Sensor.Community, AirNow, UBA (Germany), CPCB (India), NEA (Singapore), Copernicus via Open-Meteo |
+
+## Cameras
+
+About 11,600 open cameras, none of which need a key: roads in Finland, Iceland, Lithuania, London, Hong Kong, Singapore,
+New Zealand, New South Wales, British Columbia, Calgary, Washington, Oregon, California and Iowa, landscapes from
+PhenoCam, rivers from the US Geological Survey, buoys from NOAA, and whole-sky cameras in Kiruna, Skibotn, Metsähovi and
+Yellowknife. A camera is only shown if its picture is less than three hours old. They are listed in
+`src/lib/live/cams.ts`, one short function per owner.
+
+Looked at and left out: Sodankylä's sky camera forbids public display. Austin's pictures were days old. The other Canadian
+511 services, Alaska and Queensland want their own key.
+
+Clouds on the globe come from EUMETSAT via clouds.matteason.co.uk. Stars, moon, sun and radiants are computed for the
+place and minute in `src/lib/astro.ts`.
+
+## How ranking works
+
+- **Internet**: how far each source is below the same time on other days, weighted by how many sources agree. A
+  country is only coloured when they do.
+- **Electricity**: grams of CO2 per kWh of generation in that grid, using IPCC lifecycle medians. Imports are not
+  counted. Only grids with a recent, complete reading are ranked.
+- **Air**: the last hour against the average of the last 24, by micrograms and by proportion. Most of a city's
+  stations have to move the same way.
+- **Weather**: radar intensity and movement. Places with a live camera come first.
+- **Routes, second opinion** asks RIPEstat about one country at a time, so it only checks the eight most troubled
+  countries and any country a visitor opens.
+- **Space Station** passes are worked out in the browser from its published orbit (`src/lib/station.ts`), and shown only
+  when the ground is dark and the Station is in sunlight. The scene shows a pass at eight times its real speed.
+- **Aurora later tonight** is OVATION scaled by the Kp forecast. It is an estimate.
+
+The landscape, garden and room are imagined. Each place gets its own skyline from its coordinates.
+
+## Optional settings
+
+Copy `.env.example` to `.env.local`.
+
+- `WINDY_API_KEY` adds Windy's cameras. The adapter has not been tried with a real key.
+- `NEXT_PUBLIC_SITE_URL` is used for link previews.
+- `IODA_URL` points Internet mode at another IODA address, for testing.
+
+## Before a public launch
+
+- Open-Meteo's free tier is non-commercial and allows 10,000 calls a day. One busy server uses roughly 6,200 for the
+  171 fixed places, at most about 1,200 for rainy ones, and one for each place somebody opens.
+- Each server keeps its own copy of the data. Several servers multiply those numbers.
+- Check the terms of RainViewer, PhenoCam, AuroraMAX and of every other camera owner. Cameras are shown from their owners' addresses.
+- Outlines for California and New York are the states, standing in for the grid areas.
+
+## Where things live
+
+`src/lib/live` one file per kind of source, `src/lib` ranking, words and astronomy, `src/gl` rendering, `src/audio`
+synthesised sound, `src/components` interface. `node scripts/regions.mjs` rebuilds the borders, cities and towns.
+
+Keys while watching: `V` garden or window, `L` lights, `M` sound, `Esc` back.
