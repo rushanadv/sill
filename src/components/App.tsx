@@ -13,6 +13,7 @@ import { RealWindow } from './RealWindow'
 import { Ambient } from './Ambient'
 import type { Journey } from '@/lib/journey'
 import { SatellitePanel } from './SatellitePanel'
+import { RadioPlayer } from './Radio'
 import { Home } from './Home'
 import { Seat } from './Seat'
 import { useFeeds, get } from './useFeeds'
@@ -68,6 +69,9 @@ function useWindow(first: SkyPayload | null) {
     onPlace = isPlaceLens(lens),
     data = feeds.sky
   const selection = useSelectedPlace(feeds, lens, topic, loaded && !ambient, engine)
+  useEffect(() => {
+    if (loaded) engine.current?.globe.locations(lens === 'radio' ? (feeds.radio?.cities ?? []) : [])
+  }, [loaded, lens, feeds.radio])
   const { picked, setPicked, follow, setFollow, spot, rows, cast, forecast, cond, offset, rate, choose, meas, net, near, cams } =
     selection
   const {
@@ -139,13 +143,6 @@ function useWindow(first: SkyPayload | null) {
       sound.current = null
     }
   }, [load])
-  // An answer that is still filling in is asked for again
-  const partial = feeds[lens] && 'partial' in feeds[lens]! && (feeds[lens] as { partial: boolean }).partial
-  useEffect(() => {
-    if (!partial) return
-    const t = setTimeout(() => void load(lens), 12000)
-    return () => clearTimeout(t)
-  }, [partial, feeds, lens, load])
 
   // ---- the globe follows what is chosen
   const wide = spot?.zoom ?? 1
@@ -193,7 +190,7 @@ function useWindow(first: SkyPayload | null) {
   useEffect(() => {
     const g = engine.current?.globe
     if (g) g.tShift = (satOpen || sheet) && innerWidth > 1000 ? 0.8 : 0
-  }, [sheet,satOpen, loaded])
+  }, [sheet, satOpen, loaded])
 
   // air stations and radar pictures go to the graphics card once
   useEffect(() => {
@@ -421,6 +418,7 @@ function useWindow(first: SkyPayload | null) {
         weather: 'The weather over',
         internet: 'The internet in',
         electricity: 'The power made in',
+        radio: 'Stations you can tune into in',
         air: 'The air in',
       }[lens]
     : lens === 'air'
@@ -436,6 +434,7 @@ function useWindow(first: SkyPayload | null) {
           rain: 'Rain is moving over',
           snow: 'It is snowing now in',
           clear: 'Clear skies and good light over',
+          stations: 'Stations you can tune into now in',
           drops: 'Internet has fallen furthest in',
           clean: 'The cleanest power is made in',
           moving: 'Power is changing fastest in',
@@ -723,6 +722,7 @@ function useWindow(first: SkyPayload | null) {
     Home: {
       satOpen,
       setSatOpen,
+      rows,
       journey,
       setJourney,
       ambient,
@@ -796,105 +796,107 @@ function useWindow(first: SkyPayload | null) {
       now,
     },
   }
-  return { screens, canvas, engine, down, move, up, touch, pins, label, near1, net, det, mixAt, feeds }
+  return { screens, sound, canvas, engine, down, move, up, touch, pins, label, near1, net, det, mixAt, feeds }
 }
 export type Screens = ReturnType<typeof useWindow>['screens']
 export function App({ first }: { first: SkyPayload | null }) {
-  const { screens, canvas, engine, down, move, up, touch, pins, label, near1, net, det, mixAt, feeds } = useWindow(first)
+  const { screens, sound, canvas, engine, down, move, up, touch, pins, label, near1, net, det, mixAt, feeds } = useWindow(first)
   const { satOpen, setSatOpen, ambient, setAmbient, journey, loaded, noGl, lens, topic, lead, setPicked, space } = screens.Home
   const { stage, spot, sheet, setSheet, mode, view, at, rate, pass, offset, forecast, meas, facts } = screens.Seat
 
   return (
-    <main
-      className={`app ${ambient ? 'ambient' : ''} ${loaded ? 'is-loaded' : ''} stage-${stage} ${screens.Seat.idle ? 'is-idle' : ''} ${noGl ? 'no-gl' : ''} ${sheet ? 'has-sheet' : ''}`}
-      data-lens={lens}
-      data-mode={mode}
-      data-view={view}
-    >
-      {ambient && journey && (
-        <Ambient
-          kind={journey}
-          engine={engine}
-          data={feeds.sky}
-          now={screens.Seat.now}
-          exit={() => {
-            engine.current?.setMode(mode, lens)
-            setAmbient(false)
-          }}
-        />
-      )}
-      <a className="skip" href="#choose">
-        Skip to the answer
-      </a>
-      {stage === 'sky' && view === 'window' && spot && near1 && screens.Seat.hour === 0 && !screens.Seat.flying && (
-        <RealWindow key={spot.key} spot={spot} engine={engine} cams={near1} now={screens.Seat.now} />
-      )}
-      <canvas
-        ref={canvas}
-        className="sky"
-        aria-hidden="true"
-        onPointerDown={down}
-        onPointerMove={move}
-        onPointerUp={up}
-        onPointerCancel={(e) => touch.current.delete(e.pointerId)}
-        onWheel={(e) => engine.current?.zoomBy(Math.exp(-e.deltaY * 0.0016))}
-      />
-
-      <div className="pins" aria-hidden="true">
-        {loaded &&
-          !noGl &&
-          pins.map((p) => (
-            <div key={p.key} ref={label(p)} className={`pin ${p.key === spot?.key ? 'on' : ''}`}>
-              <button tabIndex={-1} onClick={() => setPicked(p)}>
-                <i />
-                <span>{p.name}</span>
-              </button>
-            </div>
-          ))}
-      </div>
-
-      {spot &&
-        !ambient &&
-        ((satOpen && !sheet && stage === 'globe') ||
-          (stage === 'sky' && view === 'garden' && !screens.Seat.hour && !screens.Seat.flying)) && (
-          <SatellitePanel
-            key={spot.key}
+    <RadioPlayer engine={engine} sound={sound} quiet={ambient} inside={stage !== 'globe'}>
+      <main
+        className={`app ${ambient ? 'ambient' : ''} ${loaded ? 'is-loaded' : ''} stage-${stage} ${screens.Seat.idle ? 'is-idle' : ''} ${noGl ? 'no-gl' : ''} ${sheet ? 'has-sheet' : ''}`}
+        data-lens={lens}
+        data-mode={mode}
+        data-view={view}
+      >
+        {ambient && journey && (
+          <Ambient
+            kind={journey}
             engine={engine}
-            spot={spot}
-            open={satOpen && stage === 'globe'}
-            close={() => setSatOpen(false)}
+            data={feeds.sky}
+            now={screens.Seat.now}
+            exit={() => {
+              engine.current?.setMode(mode, lens)
+              setAmbient(false)
+            }}
           />
         )}
-      <Home {...screens.Home} sky={ambient || screens.Home.sky} />
-      {sheet && spot && (
-        <Evidence
-          body={MODES[lens].evidence}
-          lens={lens}
-          topic={topic}
-          row={spot}
-          feeds={feeds}
-          cond={at}
-          rate={rate}
-          cams={near1 ?? null}
-          net={net[spot.key] ?? null}
-          air={det}
-          space={space}
-          measured={meas[spot.key] ?? null}
-          pass={pass}
-          offset={offset}
-          wx={forecast}
-          at={mixAt}
-          onClose={() => setSheet(false)}
+        <a className="skip" href="#choose">
+          Skip to the answer
+        </a>
+        {stage === 'sky' && view === 'window' && spot && near1 && screens.Seat.hour === 0 && !screens.Seat.flying && (
+          <RealWindow key={spot.key} spot={spot} engine={engine} cams={near1} now={screens.Seat.now} />
+        )}
+        <canvas
+          ref={canvas}
+          className="sky"
+          aria-hidden="true"
+          onPointerDown={down}
+          onPointerMove={move}
+          onPointerUp={up}
+          onPointerCancel={(e) => touch.current.delete(e.pointerId)}
+          onWheel={(e) => engine.current?.zoomBy(Math.exp(-e.deltaY * 0.0016))}
         />
-      )}
-      <Seat {...screens.Seat} />
-      <p className="sr" role="status">
-        {stage === 'sky' && spot && at
-          ? `Watching ${spot.name} from the ${view}. ${pct(at.cloud * 100)} cloud.`
-          : spot
-            ? `${lead} ${spot.name}. ${facts.join(', ')}`
-            : ''}
-      </p>
-    </main>
+
+        <div className="pins" aria-hidden="true">
+          {loaded &&
+            !noGl &&
+            pins.map((p) => (
+              <div key={p.key} ref={label(p)} className={`pin ${p.key === spot?.key ? 'on' : ''}`}>
+                <button tabIndex={-1} onClick={() => setPicked(p)}>
+                  <i />
+                  <span>{p.name}</span>
+                </button>
+              </div>
+            ))}
+        </div>
+
+        {spot &&
+          !ambient &&
+          ((satOpen && !sheet && stage === 'globe') ||
+            (stage === 'sky' && view === 'garden' && !screens.Seat.hour && !screens.Seat.flying)) && (
+            <SatellitePanel
+              key={spot.key}
+              engine={engine}
+              spot={spot}
+              open={satOpen && stage === 'globe'}
+              close={() => setSatOpen(false)}
+            />
+          )}
+        <Home {...screens.Home} sky={ambient || screens.Home.sky} />
+        {sheet && spot && (
+          <Evidence
+            body={MODES[lens].evidence}
+            lens={lens}
+            topic={topic}
+            row={spot}
+            feeds={feeds}
+            cond={at}
+            rate={rate}
+            cams={near1 ?? null}
+            net={net[spot.key] ?? null}
+            air={det}
+            space={space}
+            measured={meas[spot.key] ?? null}
+            pass={pass}
+            offset={offset}
+            wx={forecast}
+            at={mixAt}
+            onClose={() => setSheet(false)}
+          />
+        )}
+        <Seat {...screens.Seat} />
+        <p className="sr" role="status">
+          {stage === 'sky' && spot && at
+            ? `Watching ${spot.name} from the ${view}. ${pct(at.cloud * 100)} cloud.`
+            : spot
+              ? `${lead} ${spot.name}. ${facts.join(', ')}`
+              : ''}
+        </p>
+      </main>
+    </RadioPlayer>
   )
 }

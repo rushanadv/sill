@@ -51,7 +51,7 @@ export async function get(url: string, ms = 20000, init: RequestInit = {}) {
   if (!r.ok) throw new Error(`${new URL(url).host} answered ${r.status}`)
   return r
 }
-export const json = async <T = any>(url: string, ms?: number): Promise<T> => (await get(url, ms)).json()
+export const json = async <T = any>(url: string, ms?: number, init?: RequestInit): Promise<T> => (await get(url, ms, init)).json()
 
 /** Runs jobs a few at a time, so no public service sees a burst. */
 export async function pool<A, B>(items: A[], n: number, fn: (a: A, i: number) => Promise<B>): Promise<(B | null)[]> {

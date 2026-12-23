@@ -159,3 +159,34 @@ server requests. The worker fetches the same catalog from /api/orbits regardless
 tests/sgp4-reference.json pairs CelesTrak GP elements (U.S. Space Command via Space-Track) with independent
 Python sgp4 2.27 WGS72 TEME vectors for 2026-12-23 06:30 UTC. The five cases include low, sun-synchronous,
 navigation, geostationary and highly elliptical orbits. Run all checks with `npx tsx --test tests/*.test.ts`.
+
+## Radio
+
+[Radio Browser](https://api.radio-browser.info/) publishes public domain metadata for commercial and
+non-commercial software. It grants no rights to the broadcasts themselves. The server discovers mirrors
+through DNS SRV, randomises them, identifies itself as AuroraWindow/1.0 and keeps the trimmed directory
+for a day. It reports successful plays using the [click endpoint](https://api.radio-browser.info/howto).
+The app neither records nor relays audio. Playback connects the listener to the broadcaster, which can see
+their IP. Native HLS or hls.js (Apache 2.0) handles playlists. Regional blocks and browser policies can prevent playback.
+
+The import requires HTTPS streams and sites, a successful last check within three days at import, and a
+matching country in the bundled border raster. The nearest city within 35 km is an estimate. Many volunteers
+use regional centres. Exact points shared by more than 15 unrelated website hosts are excluded on import.
+City scores combine log station count, genre tags, languages and a local-language bonus where mapped.
+No popularity or click counts enter the score. The browser receives summaries and one city's station list on demand.
+
+[The GDELT Project](https://www.gdeltproject.org/) permits free commercial and academic use with a link
+and citation under its [terms](https://gdeltproject.org/about.html). Publisher rights remain with the publishers.
+The server asks for seven days of headlines, caches for an hour and spaces requests by at least 5.1 seconds
+across visitors on one process. Multiple servers would need a shared limiter. Both city and country must appear
+in a title. The displayed date is when GDELT saw it. A timeout or no reliable match leaves a plain message.
+
+Muted Chrome trial on 23 December 2026, using the first listed station with one fallback, measured the
+playing event within about eight seconds. Test clicks in the 20-city batch were intercepted before reporting
+to avoid artificial popularity. No audio was recorded.
+
+* First station worked in Indianapolis, Toronto, Buenos Aires, Santiago, London, Paris, Rome, Tokyo, Chennai,
+  Seoul, Cape Town, Nairobi and Ibadan (13/20).
+* Bogotá, Sydney and Auckland recovered on the next station (16/20 overall).
+* Mexico City, São Paulo, Berlin and Melbourne failed both in this run. Mexico City played in a separate
+  browser run. This is a sample of availability from one network, not an uptime estimate.

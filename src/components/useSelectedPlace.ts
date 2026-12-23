@@ -45,6 +45,7 @@ export function useSelectedPlace(feeds: Feeds, lens: Lens, topic: string, loaded
   const spot = useMemo<Row | null>(() => {
     if (!picked) return rows[0] ?? null
     const k = picked.key
+    if (lens === 'radio') return rows.find((r) => r.key === k) ?? null
     if (onPlace) {
       const p = byId.get(k)
       return p ? { ...placeRow(p, p, mode), zoom: picked.zoom } : picked
@@ -106,6 +107,19 @@ export function useSelectedPlace(feeds: Feeds, lens: Lens, topic: string, loaded
 
   const choose = useCallback(
     (lat: number, lon: number, name?: string, country?: string) => {
+      if (lens === 'radio') {
+        let nearest: Row | null = null,
+          dist = Infinity
+        for (const r of rows) {
+          const d = kmBetween(lat, lon, r.lat, r.lon)
+          if (d < dist) {
+            dist = d
+            nearest = r
+          }
+        }
+        if (nearest) setPicked(nearest)
+        return
+      }
       if (lens === 'internet' || lens === 'electricity') {
         const id = engine.current?.globe?.regionAt(lat, lon) ?? 0,
           r = regions[id - 1]
@@ -176,7 +190,7 @@ export function useSelectedPlace(feeds: Feeds, lens: Lens, topic: string, loaded
       }
       setPicked({ ...placeRow(p), zoom: 1.2 })
     },
-    [lens, topic, feeds.air],
+    [lens, topic, feeds.air, rows],
   )
 
   return { picked, setPicked, follow, setFollow, spot, rows, cast, forecast, cond, offset, rate, cast1, choose, meas, net, near, cams }

@@ -16,6 +16,7 @@ import { type AirDetail, type Lens } from '@/lib/live/types'
 import { kmBetween } from '@/lib/places'
 import type { Conditions, Mode, ShowerNow } from '@/lib/types'
 import { ago, clock, cloudWord, deg, here, light, pct, reading } from '@/lib/words'
+import { RadioEvidence } from './Radio'
 import { rateAt, moonWord } from './skyFacts'
 import { Place as PlaceEvidence, Net, Power, Air } from './Evidence'
 type Facts = {
@@ -53,6 +54,31 @@ const skyFacts = ({ spot, at, mode, sh, hour, now, offset }: Facts) =>
     : []
 
 export const MODES: Record<Lens, Definition> = {
+  radio: {
+    url: '/api/radio',
+    rank: (_, f) =>
+      (f.radio?.cities ?? []).map((c) => ({
+        key: c.id,
+        name: c.name,
+        sub: c.code,
+        lat: c.lat,
+        lon: c.lon,
+        value: c.count + ' stations',
+        zoom: 1.65,
+        radio: c,
+      })),
+    times: () => undefined,
+    draw: () => {},
+    facts: ({ spot: { radio: c }, now }) =>
+      c
+        ? [
+            c.count + ' stations',
+            c.languages ? c.languages + ' languages' : 'Language unknown',
+            'Radio Browser · oldest check ' + ago(c.checked, now),
+          ]
+        : [],
+    evidence: RadioEvidence,
+  },
   sky: {
     url: '/api/sky',
     rank: skyRank,

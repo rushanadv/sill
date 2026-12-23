@@ -2,7 +2,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 type Hit = { id: number; name: string; country: string; lat: number; lon: number; area: string }
 
-export function Search({ onPick, label = 'Find a place', inline = false }: { onPick: (h: Hit) => void; label?: string; inline?: boolean }) {
+export function Search({ onPick, label = 'Find a place', inline = false, choices }: { choices?:import('@/lib/lenses').Row[];onPick: (h: Hit) => void; label?: string; inline?: boolean }) {
   const list = useId()
   const [q, setQ] = useState('')
   const [hits, setHits] = useState<Hit[] | null>(null)
@@ -11,13 +11,18 @@ export function Search({ onPick, label = 'Find a place', inline = false }: { onP
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (q.trim().length < 2) { setHits(null); return }
+    if(choices){
+      setI(0)
+      setHits(choices.filter(r=>r.name.toLowerCase().startsWith(q.trim().toLowerCase())).slice(0,6).map((r,id)=>({id,name:r.name,country:r.sub,lat:r.lat,lon:r.lon,area:''})))
+      return
+    }
     const c = new AbortController()
     const t = setTimeout(() => {
       fetch(`https://geocoding-api.open-meteo.com/v1/search?count=6&language=en&name=${encodeURIComponent(q.trim())}`, { signal: c.signal }).then((r) => r.json())
         .then((d) => { setI(0); setHits((d.results ?? []).map((r: Record<string, string | number>) => ({ id: r.id, name: r.name, country: r.country ?? '', area: r.admin1 ?? '', lat: r.latitude, lon: r.longitude }))) }).catch((e) => e.name !== 'AbortError' && setHits([]))
     }, 220)
     return () => { clearTimeout(t); c.abort() }
-  }, [q])
+  }, [q,choices])
   useEffect(() => { const f = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }; addEventListener('pointerdown', f); return () => removeEventListener('pointerdown', f) }, [])
   const pick = (h: Hit) => { onPick(h); setQ(''); setHits(null); setOpen(false); (document.activeElement as HTMLElement)?.blur() }
   const show = open && hits !== null

@@ -1,3 +1,4 @@
+import {radioSet} from './radio'
 import * as THREE from 'three'
 import type { Flora } from '@/lib/types'
 import { GROUND_LIGHT, SKY_UNIFORMS } from './sky.glsl'
@@ -22,6 +23,7 @@ export const LANTERNS: [number, number, number, number][] = [
 export class Garden {
   scene = new THREE.Scene()
   /** Hidden while the pond's reflection is captured. */
+  radio=radioSet()
   near = new THREE.Group()
   far = new THREE.Group()
   warm: THREE.MeshBasicMaterial[] = []
@@ -225,6 +227,7 @@ export class Garden {
     mug.position.set(0.14, 0.497, 0.09)
     const ear = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.007, 8, 20), mug.material); ear.position.set(0.185, 0.497, 0.09)
     table.add(mug, ear); table.position.set(-1.62, 0, -3.0); table.rotation.y = 0.25
+    table.add(this.radio); this.radio.position.set(-.065,.453,0);this.radio.scale.setScalar(1.15)
     this.near.add(table)
 
     const glowTex = radial()

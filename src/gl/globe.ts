@@ -311,6 +311,14 @@ export class Globe {
     this.cams.geometry.setAttribute('position', new THREE.BufferAttribute(p, 3))
   }
   /** Air stations. rows holds one value list per moment, -1 where nothing was measured. */
+  private markers=new THREE.Points(new THREE.BufferGeometry(),new THREE.PointsMaterial({size:2.8,sizeAttenuation:false,color:0xffba6a}))
+  locations(rows:{lat:number;lon:number}[]){
+    const g=this.markers.geometry
+    g.dispose();g.setAttribute('position',new THREE.Float32BufferAttribute(rows.flatMap(p=>onGlobe(p.lat,p.lon,1.004).toArray()),3))
+    g.computeBoundingSphere()
+    if(!this.markers.parent)this.group.add(this.markers)
+    this.markers.visible=!!rows.length
+  }
   private air: { n: number; at: (i: number, k: number) => number } | null = null
   private airF = -1
   setAir(l: [number, number][], at: (i: number, k: number) => number) {

@@ -1,3 +1,4 @@
+import {radioSet} from './radio'
 import * as THREE from 'three'
 import { Drops } from './drops'
 import { radial } from './garden'
@@ -19,6 +20,7 @@ function woodTex() {
 }
 
 export class Interior {
+  radio=radioSet()
   scene = new THREE.Scene()
   camera = new THREE.PerspectiveCamera(ROOM_FOV, 1, 0.05, 30)
   drops: Drops | null = null
@@ -105,6 +107,7 @@ export class Interior {
     const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, W + 1.6, 12), std(0x2a2520, 0.4, { metalness: 0.6 })); rod.rotation.z = Math.PI / 2; rod.position.set(0, top, zg + 0.42); room.add(rod)
 
     this.candleX = -W * (this.aspect < 1 ? 0.27 : 0.33)
+    this.radio.position.set(W>1.1?0:-.06,sillY+.006,zg+.35);this.radio.scale.setScalar(Math.min(1,W*.65));room.add(this.radio)
     this.objects(room, sillY + 0.005, zg + 0.3, W)
     this.scene.add(room)
   }

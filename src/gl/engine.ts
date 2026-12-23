@@ -51,6 +51,7 @@ export interface EngineInfo { facing: string; facingAz: number; moonUp: boolean;
 type State = Omit<Conditions, 'time' | 'windDir'> & { time: number }
 
 export class Engine {
+  radioPlaying=false
   realWindow = false
   renderer: THREE.WebGLRenderer
   globe!: Globe
@@ -502,6 +503,7 @@ export class Engine {
       cam.fov = this.baseFov; cam.position.set(L.px * 0.10, 1.22 + br + L.py * 0.03, 0.1); cam.rotation.set(L.pitch + fx.tilt + L.py * 0.02, L.yaw - L.px * 0.035, 0, 'YXZ')
     }
     cam.updateProjectionMatrix(); cam.updateMatrixWorld()
+    this.interior.radio.visible=this.garden.radio.visible=this.radioPlaying
     this.satellites.frame(cam,this.facing,dt,!inside&&this.cur.sunAlt < -6)
     const G = this.garden
     // lights

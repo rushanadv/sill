@@ -58,7 +58,9 @@ export class Ambience {
     this.ramp('rain', r * (inside ? 0.085 : 0.070)); this.ramp('body', r * (inside ? 0.34 : 0.22)); this.ramp('wind', (0.05 + w * 0.55) * (inside ? 0.40 : 1)); this.ramp('gust', w * w * (inside ? 0.05 : 0.03))
     this.ramp('hush', c.snow > 0.02 ? 0.28 : 0.10); this.ramp('fire', inside && this.lamp ? 0.20 : 0); this.ramp('pad', c.sunAlt < -5 ? Math.min(0.15, 0.02 + c.aurora * 0.004) : 0, 5)
   }
-  start() { if (!this.ctx) this.boot(); void this.ctx!.resume(); this.on = true; this.out.gain.setTargetAtTime(0.9, this.ctx!.currentTime, 1.1); this.mix() }
+  private soft=false
+  duck(value:boolean){this.soft=value;if(this.on&&this.ctx)this.out.gain.setTargetAtTime(value?.2:.9,this.ctx.currentTime,.25)}
+  start() { if (!this.ctx) this.boot(); void this.ctx!.resume(); this.on = true; this.out.gain.setTargetAtTime(this.soft?.2:0.9, this.ctx!.currentTime, 1.1); this.mix() }
   stop() { this.on = false; if (this.ctx) this.out.gain.setTargetAtTime(0, this.ctx.currentTime, 0.35) }
   dispose() { clearInterval(this.timer); void this.ctx?.close() }
 }

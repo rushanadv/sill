@@ -1,3 +1,4 @@
+import type {RadioCity,RadioFeed} from './radio'
 import REGIONS from '@/data/regions.json'
 import type { AirCity, AirPayload, Country, Fuel, Grid, InternetPayload, Lens, PowerPayload, Source, WeatherPayload } from './live/types'
 import { kmBetween } from './places'
@@ -9,18 +10,19 @@ export const LENSES: { id: Lens; label: string; topics: { id: string; label: str
   { id: 'weather', label: 'Weather', topics: [{ id: 'rain', label: 'Moving rain' }, { id: 'snow', label: 'Snow' }, { id: 'clear', label: 'Clear skies' }] },
   { id: 'internet', label: 'Internet', topics: [{ id: 'drops', label: 'Biggest drops' }] },
   { id: 'electricity', label: 'Electricity', topics: [{ id: 'clean', label: 'Lowest carbon' }, { id: 'moving', label: 'Changing fastest' }] },
+  { id:'radio',label:'Radio',topics:[{id:'stations',label:'Stations'}]},
   { id: 'air', label: 'Air', topics: [{ id: 'change', label: 'Biggest changes' }, { id: 'near', label: 'Near my city' }, { id: 'india', label: 'India' }] },
 ]
 export const isPlaceLens = (l: Lens) => l === 'sky' || l === 'weather'
 
 /** One line of a ranking, the same shape whatever is being ranked. */
-export interface Row { key: string; name: string; sub: string; lat: number; lon: number; value: string; zoom: number; place?: Place; live?: RankedPlace; country?: Country; grid?: Grid; city?: AirCity }
+export interface Row { radio?:RadioCity; key: string; name: string; sub: string; lat: number; lon: number; value: string; zoom: number; place?: Place; live?: RankedPlace; country?: Country; grid?: Grid; city?: AirCity }
 export interface Region { id: number; code: string; name: string; lat: number; lon: number; size: number }
 export const regions: Region[] = (REGIONS as Omit<Region, 'id'>[]).map((r, i) => ({ ...r, id: i + 1 }))
 export const regionOf = new Map(regions.map((r) => [r.code, r]))
 const zoomFor = (code: string) => Math.min(2.3, Math.max(1, 1.02 / Math.max(0.2, regionOf.get(code)?.size ?? 1)))
 
-export interface Feeds { sky: SkyPayload | null; weather: WeatherPayload | null; internet: InternetPayload | null; electricity: PowerPayload | null; air: AirPayload | null }
+export interface Feeds { radio:RadioFeed|null; sky: SkyPayload | null; weather: WeatherPayload | null; internet: InternetPayload | null; electricity: PowerPayload | null; air: AirPayload | null }
 export interface Follow { name: string; lat: number; lon: number }
 
 const VALUE: Record<Mode, (p: RankedPlace) => string> = {

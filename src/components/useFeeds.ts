@@ -5,7 +5,7 @@ import { type Lens, type SpacePayload } from '@/lib/live/types'
 import type { SkyPayload } from '@/lib/types'
 import { MODES } from './modes'
 import { readSky } from '@/lib/skyLink'
-const ORDER: Lens[] = ['sky', 'weather', 'electricity', 'air', 'internet']
+const ORDER: Lens[] = ['sky', 'weather', 'electricity', 'air', 'internet', 'radio']
 export const get = <T>(u: string): Promise<T> =>
   fetch(u).then((r) => {
     if (!r.ok) throw new Error(String(r.status))
@@ -19,7 +19,7 @@ export function useFeeds(
   onGlobe: React.RefObject<boolean>,
   ambient: boolean,
 ) {
-  const [feeds, setFeeds] = useState<Feeds>({ sky: first, weather: null, internet: null, electricity: null, air: null })
+  const [feeds, setFeeds] = useState<Feeds>({ sky: first, weather: null, internet: null, electricity: null, radio: null, air: null })
   const [failed, setFailed] = useState<Partial<Record<Lens, boolean>>>({})
   const [space, setSpace] = useState<SpacePayload | null>(null)
   const [now, setNow] = useState(first?.updated ?? 0)
@@ -54,6 +54,7 @@ export function useFeeds(
       sky = load('sky')
     initial.current = sky
     const want = readSky(location.hash).lens
+
     // The other four answers load quietly after the first, one at a time
     void sky.then(async () => {
       for (const l of [...ORDER].sort((a, b) => Number(b === want) - Number(a === want))) {
@@ -70,7 +71,7 @@ export function useFeeds(
       void far()
       for (const l of ORDER) {
         if (dead) return
-        await load(l)
+        if (l !== 'radio') await load(l)
       }
     }, 600000)
     return () => {
