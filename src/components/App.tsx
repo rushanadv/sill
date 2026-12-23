@@ -70,7 +70,7 @@ function useWindow(first: SkyPayload | null) {
   /** The first page shows one sky, yours. Everything that ranks the planet is one step further in. */
   const [opened, setOpened] = useState(true),
     [home, setHome] = useState<HomeCity | null>(null),
-    front = opened && !together.id && !together.invite
+    front = opened && !together.led && !together.invite
   const [tuned, setTuned] = useState<Scene['radio']>(null)
   const onGlobe = useRef(true)
   onGlobe.current = stage === 'globe'
@@ -332,7 +332,7 @@ function useWindow(first: SkyPayload | null) {
   useEffect(() => {
     if (!ready || stage === 'going' || playing) return
     // Your own city stays out of the address until you sit down in it
-    const hash = front && stage === 'globe' ? '' : withRoom(
+    const hash = front && stage === 'globe' ? withRoom('', together.id) : withRoom(
       writeSky({ journey, lens, topic, place: stage === 'sky' || hour ? spot : picked, view: stage === 'sky' ? view : 'globe', time }),
       together.id,
     ) || '#sky'
@@ -396,12 +396,13 @@ function useWindow(first: SkyPayload | null) {
         const row = rank(l, topic, feeds, null).find((r) => r.live && !out.some((o) => o.row.key === r.key))
         if (row) out.push({ row, pic, what: what(row) })
       }
-    add('sky', 'aurora', 'aurora', (r) => `${pct(r.live!.now.aurora)} aurora chance`)
+    add('sky', 'aurora', 'aurora', (r) => `Aurora, ${pct(r.live!.now.aurora)}`)
     add('weather', 'snow', 'snow', () => 'Snowing now')
     add('weather', 'rain', 'rain', () => 'Raining now')
-    add('sky', 'stars', 'meteors', () => 'Clearest night sky')
+    add('sky', 'stars', 'meteors', () => 'Clearest night')
     add('weather', 'clear', 'clear', () => 'Clear and bright')
-    return out.slice(0, 4)
+    add('sky', 'meteors', 'meteors', () => 'Shooting stars')
+    return out
   }, [feeds.sky, feeds.weather]) // eslint-disable-line
   const settle = (h: HomeCity, keep = true) => {
     if (keep) keepHome(h)
@@ -429,8 +430,8 @@ function useWindow(first: SkyPayload | null) {
     setPicked(home ? rowOf(home) : null)
     setOpened(true)
   }
-  const explore = () => {
-    go('sky')
+  const explore = (l: Lens) => {
+    go(l)
     setOpened(false)
   }
   useEffect(() => {
@@ -527,16 +528,18 @@ function useWindow(first: SkyPayload | null) {
           return [
             l.id,
             r
-              ? `${r.name}, ${r.value.split(',')[0]}`
+              ? l.id === 'radio'
+                ? r.name
+                : `${r.name}, ${r.value.split(',')[0]}`
               : failed[l.id]
-                ? 'not answering'
+                ? 'Not answering'
                 : l.id === 'flights'
                   ? 'Explore airports'
                   : !feeds[l.id]
-                    ? 'checking'
+                    ? 'Checking'
                     : l.id === 'internet'
-                      ? 'no drops seen'
-                      : 'quiet right now',
+                      ? 'No drops seen'
+                      : 'Quiet right now',
           ]
         }),
       ) as Record<Lens, string>,
@@ -923,6 +926,17 @@ function useWindow(first: SkyPayload | null) {
       locate,
       enter,
       explore,
+      digest,
+      together,
+      mine,
+      link,
+      leaveOn: () => {
+        setSatOpen(false)
+        setJourney('best')
+        setAmbient(true)
+        void document.documentElement.requestFullscreen?.().catch(() => {})
+      },
+      ended: () => setJourney(undefined),
       goHome: () => home && setPicked(rowOf(home)),
     },
     Seat: {
@@ -997,8 +1011,9 @@ export function App({ first }: { first: SkyPayload | null }) {
             data={feeds.sky}
             now={screens.Seat.now}
             exit={() => {
-              engine.current?.setMode(mode, lens)
+              engine.current?.setMode(front ? 'aurora' : mode, lens)
               setAmbient(false)
+              if (front) screens.Landing.ended()
             }}
           />
         )}
@@ -1047,7 +1062,7 @@ export function App({ first }: { first: SkyPayload | null }) {
               close={() => setSatOpen(false)}
             />
           )}
-        {front ? <Landing {...screens.Landing} /> : <Home {...screens.Home} sky={ambient || screens.Home.sky} />}
+        {front ? <Landing {...screens.Landing} sky={ambient || screens.Landing.sky} /> : <Home {...screens.Home} sky={ambient || screens.Home.sky} />}
         {sheet && spot && (
           <Evidence
             body={MODES[lens].evidence}

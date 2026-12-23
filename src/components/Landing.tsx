@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import type { Report } from '@/lib/satellites'
 import { clock, skyCss } from '@/lib/words'
+import { LENSES } from '@/lib/lenses'
 import type { View } from '@/lib/types'
 import type { Screens } from './App'
 import { Dome } from './Dome'
 import { Mark } from './Home'
 import { Search } from './Search'
+import { CopyLink } from './Together'
 import { useOrbits } from './useOrbits'
-/** The first page: one sky, three ways to look at it, and a few other windows that are worth a look now. */
+/** The first page. Things to do along the top, one sky in the middle, and the rest of the planet on a shelf below. */
 export function Landing({
   sky,
   spot,
@@ -37,10 +39,15 @@ export function Landing({
   enter,
   explore,
   goHome,
+  digest,
+  together,
+  mine,
+  link,
+  leaveOn,
 }: Screens['Landing']) {
   const [report, setReport] = useState<Report | null | undefined>(),
     [status, setStatus] = useState('')
-  useOrbits(loaded && spot && stage === 'globe' && !satOpen ? spot : null, engine, setReport, true)
+  useOrbits(loaded && spot && stage === 'globe' && !sky && !satOpen ? spot : null, engine, setReport, true)
   const above = report?.totals.reduce((a, b) => a + b, 0) ?? 0,
     where = atHome ? 'you' : (spot?.name ?? 'you'),
     ready = !!cond && loaded && !noGl
@@ -51,12 +58,15 @@ export function Landing({
           <Mark />
           Sill
         </p>
-        <button className="onward" onClick={explore}>
-          Explore the planet
-          <svg viewBox="0 0 20 12" width="20" height="12" aria-hidden="true">
-            <path d="M0 6h18M13 1l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.5" />
-          </svg>
-        </button>
+        <nav className="acts" aria-label="Do more">
+          {!noGl && !together.id && (
+            <button disabled={!loaded} onClick={leaveOn}>
+              Leave it on
+            </button>
+          )}
+          {!together.id && <button onClick={() => together.open(mine)}>Sit together</button>}
+          <CopyLink link={() => link()} label="Share" />
+        </nav>
       </header>
 
       <div className="say" id="choose">
@@ -72,6 +82,11 @@ export function Landing({
               {f}
             </li>
           ))}
+          {cam && (
+            <li>
+              <button onClick={openSheet}>Real camera, {cam.km} km away</button>
+            </li>
+          )}
           {!facts.length && <li>{failed ? 'The forecast for this spot did not load. Try another city.' : 'Reading the sky there.'}</li>}
         </ul>
 
@@ -98,10 +113,10 @@ export function Landing({
               {home && <button onClick={goHome}>Back to {home.name}</button>}
             </>
           )}
+          <p className="hint" role="status">
+            {status || (atHome && home?.guessed ? 'Guessed from your clock' : '')}
+          </p>
         </div>
-        <p className="hint" role="status">
-          {status || (atHome && home?.guessed ? 'Guessed from your clock.' : '')}
-        </p>
 
         <div className={`doors ${(cond?.cloud ?? 0) > 0.7 ? 'dull' : ''}`}>
           {(['window', 'garden'] as View[]).map((v) => (
@@ -131,31 +146,41 @@ export function Landing({
         {noGl && (
           <p className="note">This browser has WebGL turned off, so the globe and skies cannot be drawn. The live readings still work.</p>
         )}
-        {cam && (
-          <p className="also">
-            <button onClick={openSheet}>See a real camera {cam.km} km away</button>
-          </p>
-        )}
       </div>
 
-      {elsewhere.length > 0 && (
-        <div className="others">
-          <h2>Other windows, right now</h2>
+      <div className="shelf">
+        {elsewhere.length > 0 && (
+          <div className="others">
+            <h2>Other windows</h2>
+            <ul>
+              {elsewhere.map(({ row, pic, what }) => (
+                <li key={row.key}>
+                  <button aria-pressed={row.key === spot?.key} onClick={() => setPicked(row)}>
+                    <img src={`/views/${pic}-window.webp`} alt="" width={420} height={520} />
+                    <span>
+                      <b title={row.name}>{row.name}</b>
+                      <small>{what}</small>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <nav className="planet" aria-label="The planet, live">
+          <h2>The planet, live</h2>
           <ul>
-            {elsewhere.map(({ row, pic, what }) => (
-              <li key={row.key}>
-                <button aria-pressed={row.key === spot?.key} onClick={() => setPicked(row)}>
-                  <img src={`/views/${pic}-window.webp`} alt="" width={420} height={520} />
-                  <span>
-                    <b>{row.name}</b>
-                    <small>{what}</small>
-                  </span>
+            {LENSES.map((l) => (
+              <li key={l.id}>
+                <button onClick={() => explore(l.id)}>
+                  <b>{l.label}</b>
+                  <small title={digest[l.id]}>{digest[l.id]}</small>
                 </button>
               </li>
             ))}
           </ul>
-        </div>
-      )}
+        </nav>
+      </div>
     </section>
   )
 }

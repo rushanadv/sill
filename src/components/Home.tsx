@@ -57,7 +57,7 @@ export function Home({
     <>
       <section className="home" aria-hidden={sky} inert={sky}>
         <header className="top">
-          <button className="mark" onClick={toFront} disabled={!alone} aria-label="Sill, back to your sky">
+          <button className="mark" onClick={toFront} disabled={led || !!together.invite} aria-label="Sill, back to your sky">
             <Mark />
             Sill
           </button>
