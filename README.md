@@ -1,6 +1,6 @@
 # Sill
 
-What the planet is doing right now, on one globe. Pick a mode, get a ranked answer, open the evidence, replay the
+The real sky over your city, and what the planet is doing right now. For the full overview see [PROJECT.md](PROJECT.md). Pick a mode, get a ranked answer, open the evidence, replay the
 day. In Sky and Weather you can also go there: sit in the garden or stay by the window.
 
     npm install
@@ -221,3 +221,13 @@ A dropped connection keeps its seat for 12 seconds. After that, or at once when 
 Rooms live in one server's memory, so they end when it restarts and do not work across several servers. That needs a shared service behind `RoomStore`, which has not been chosen. The host also has to allow responses that stay open.
 
 Unit tests: `npx tsx --test tests/together.test.ts`.
+
+## The first page
+
+The first page shows one sky: the visitor's city. From there they can look out of the window, sit in the garden, or see the satellites above. "Other windows" lists up to four places where something is happening now. The seven modes, rankings and charts are behind "Explore the planet" (`#sky` and the other mode links). An empty address opens the first page.
+
+The city starts as a guess from the browser's time zone, looked up in `src/data/zones.json` (`node scripts/zones.mjs` rebuilds it). It is labelled as a guess. Zones without a matching city open on tonight's best aurora. "Use my location" turns the position into the nearest city inside the browser, and only that city is kept, in local storage. Its rounded coordinates are sent to this site to read the weather, and they appear in the address once somebody sits down, because links have to work.
+
+The circle plots every catalogued satellite above the horizon, with north at the top and straight up in the middle. The globe shows those below 3,000 km at their true height. Positions are SGP4 estimates, refreshed every four seconds in one shared worker. Opening the page downloads about 1 MB of orbits after the globe has loaded.
+
+The pictures on the doors are drawings chosen to match the weather, not photographs.
