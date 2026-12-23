@@ -1,4 +1,4 @@
 { "version": "0.0.1", "configurations": [
-  { "name": "aurora", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 3210 },
-  { "name": "aurora-prod", "runtimeExecutable": "npm", "runtimeArgs": ["run", "start"], "port": 3210 }
+  { "name": "sill", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 3210 },
+  { "name": "sill-prod", "runtimeExecutable": "npm", "runtimeArgs": ["run", "start"], "port": 3210 }
 ] }
