@@ -5,7 +5,7 @@ let records: ReturnType<typeof orbit>[] = []
 let fetched = 0,
   missing: string[] = [],
   until = 0
-self.onmessage = async ({ data }: { data: Site }) => {
+self.onmessage = async ({ data }: { data: Site & { ask: number } }) => {
   try {
     if (Date.now() >= until) {
       const response = await fetch('/api/orbits')
@@ -18,8 +18,8 @@ self.onmessage = async ({ data }: { data: Site }) => {
       until = Date.now() + 1800000
     }
     const at = Date.now()
-    self.postMessage({ ...above(data, records, at), at, fetched, missing })
+    self.postMessage({ ask: data.ask, report: { ...above(data, records, at), at, fetched, missing } })
   } catch {
-    self.postMessage(null)
+    self.postMessage({ ask: data.ask, report: null })
   }
 }

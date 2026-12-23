@@ -10,6 +10,7 @@ export class Satellites {
   readonly sky = new THREE.Group()
   private positions = new THREE.BufferGeometry()
   private coverage = new THREE.BufferGeometry()
+  private cloud = new THREE.BufferGeometry()
   private dots: THREE.Sprite[] = []
   private targets: THREE.Vector3[] = []
   private glow = new THREE.SpriteMaterial({
@@ -21,14 +22,20 @@ export class Satellites {
   })
   constructor() {
     this.group.add(
+      new THREE.Points(this.cloud, dotMaterial(innerWidth < 800 ? 2.3 : 3.2, 0xbfe0ff)),
       new THREE.Points(this.positions, dotMaterial(6, 0xffc788)),
       new THREE.LineSegments(this.coverage, new THREE.LineBasicMaterial({ color: 0xffefb5 })),
     )
     this.sky.renderOrder = 2
     this.group.visible = false
   }
-  update(rows: Track[]) {
-    this.group.visible = !!rows.length
+  /** `field` is every satellite above the place, drawn over the globe at its true height. See Report. */
+  update(rows: Track[], field: number[] = []) {
+    this.group.visible = !!(rows.length || field.length)
+    const high: number[] = []
+    // Navigation satellites are three globes away, behind the camera
+    for (let i = 0; i < field.length; i += 7)
+      if (field[i + 5] < 3000 && field[i + 6] > 2) high.push(...onGlobe(field[i + 3], field[i + 4], 1 + field[i + 5] / 6371).toArray())
     const points: number[] = [],
       lines: number[] = []
     for (const s of rows) {
@@ -46,6 +53,7 @@ export class Satellites {
     for (const [geo, values] of [
       [this.positions, points],
       [this.coverage, lines],
+      [this.cloud, high],
     ] as const) {
       geo.dispose()
       geo.setAttribute('position', new THREE.Float32BufferAttribute(values, 3))

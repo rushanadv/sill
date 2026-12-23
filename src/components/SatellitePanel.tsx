@@ -4,6 +4,7 @@ import type { Engine } from '@/gl/engine'
 import { compass } from '@/lib/astro'
 import { ago } from '@/lib/words'
 import type { Row } from '@/lib/lenses'
+import { useOrbits } from './useOrbits'
 
 function Reading({ s }: { s: Track }) {
   const info = mission(s.name)
@@ -77,41 +78,12 @@ export function SatellitePanel({
     }
   }, [q])
   useEffect(() => {
-    if(open&&local)engine.current?.focus(site,1)
-    const worker = new Worker(new URL('./orbits.worker.ts', import.meta.url), { type: 'module' })
-    let timer = 0,
-      busy = false
-    const work = () => {
-      if (document.hidden || busy) return
-      busy = true
-      worker.postMessage({ lat: site.lat, lon: site.lon })
-    }
-    const receive = (r: Report | null) => {
-      busy = false
-      if (open) setResult(r)
-      engine.current?.satellites.update(r?.above ?? [])
-      clearTimeout(timer)
-      timer = window.setTimeout(work, r ? 4000 : 300000)
-    }
-    worker.onmessage = (e) => receive(e.data)
-    worker.onerror = () => receive(null)
-    setResult(undefined)
-    work()
-    const resume = () => {
-      if (!document.hidden) {
-        clearTimeout(timer)
-        work()
-      }
-    }
-    document.addEventListener('visibilitychange', resume)
-    return () => {
-      clearTimeout(timer)
-      if(open&&local)engine.current?.focus(spot,spot.zoom)
-      worker.terminate()
-      engine.current?.satellites.update([])
-      document.removeEventListener('visibilitychange', resume)
-    }
-  }, [site.lat, site.lon, open, engine])
+    if (!open || !local) return
+    engine.current?.focus(local, 1)
+    return () => engine.current?.focus(spot, spot.zoom)
+  }, [local, open, engine]) // eslint-disable-line
+  useEffect(() => setResult(undefined), [site.lat, site.lon, open])
+  useOrbits(site, engine, (r) => open && setResult(r), open)
   if (!open) return null
   return (
     <aside className="evidence satellites" aria-label="What could see this place">
@@ -164,7 +136,7 @@ export function SatellitePanel({
         <h3>Above you</h3>
         <p>
           Above the horizon. Public data does not show where cameras point. Ordinary cameras need daylight and clear sky. Radar does
-          not.
+          not. The bright arc in the circle is the ring of satellites that turn with the Earth.
         </p>
         {result === undefined ? (
           <p>Calculating orbits.</p>

@@ -34,6 +34,8 @@ export interface Report {
   missing: string[]
   totals: number[]
   above: Track[]
+  /** Everything above the horizon, seven numbers each: id, bearing, elevation, latitude, longitude, height in km, role. */
+  field: number[]
   skipped: number
 }
 export function mission(name: string) {
@@ -107,6 +109,7 @@ export function footprint(p: Site, ahead: Site, site: Site, swath: number) {
 export function above(site: Site, orbits: ReturnType<typeof orbit>[], time: number) {
   const totals = roles.map(() => 0),
     objects: Track[] = [],
+    field: number[] = [],
     date = new Date(time),
     obs = observer(site),
     sun = sunPos(jday(date)).rsun,
@@ -125,6 +128,7 @@ export function above(site: Site, orbits: ReturnType<typeof orbit>[], time: numb
     const angles = ecfToLookAngles(obs, p.ecf)
     if (!(angles.elevation > 0)) continue
     totals[o.role]++
+    field.push(o.id, angles.azimuth / rad, angles.elevation / rad, p.lat, p.lon, p.height, o.role)
     if (o.role >= 3) continue
     const swath = o.instrument?.swath ?? 0,
       ahead = swath ? position(o.sat, new Date(time + 1000)) : null
@@ -145,5 +149,5 @@ export function above(site: Site, orbits: ReturnType<typeof orbit>[], time: numb
       ...coverage,
     })
   }
-  return { totals, above: objects.sort((a, b) => Number(b.covers) - Number(a.covers) || b.swath - a.swath || b.alt - a.alt), skipped }
+  return { totals, above: objects.sort((a, b) => Number(b.covers) - Number(a.covers) || b.swath - a.swath || b.alt - a.alt), field, skipped }
 }

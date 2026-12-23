@@ -12,6 +12,7 @@ test('five OMM records match independent Python sgp4 2.27 TEME reference within 
     console.log(o.OBJECT_NAME, d * 1000, 'm')
     assert.ok(d < 0.05)
     assert.equal(above(p, [obj], time).totals[obj.role], 1)
+    assert.equal(above(p, [obj], time).field.length, 7)
   }
 })
 test('across-track swath crosses date line but excludes points along the future path', () => {
