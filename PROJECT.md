@@ -1,15 +1,15 @@
 # Sill: the whole project
 
-Status: 23 December 2026. Working prototype, runs on one computer, not deployed.
+Status: 25 December 2026. Working prototype, runs on one computer, not deployed.
 Code: https://github.com/rushanadv/sill
 
 This is the overview: what Sill is, what works, how it is built and what is left. [README.md](README.md) holds the longer notes on sources, licences and limits.
 
 ## 1. What Sill is
 
-Sill is a live-sky website. You open it and see the real sky over your city, then look at it from a cosy window or a garden, or see every satellite above you. You can do the same for any city on Earth, and invite up to seven friends to sit under the same sky.
+Sill is a live-sky website. You open it and you are already at a window, with the real sky over your city outside and its name written in the mist on the glass. Wipe the glass, move to the garden, look up at every satellite above you, or look out from any other city on Earth. You can invite up to seven friends to sit under the same sky.
 
-From that first page, "The planet, live" opens rankings of what is happening right now: aurora, rain, internet drops, electricity, air, flights and radio, all on one globe.
+Behind one button, "Other modes" opens rankings of what is happening right now: aurora, rain, internet drops, electricity, air, flights and radio, all on one globe.
 
 It was first called Aurora Window. It was renamed Sill, after the window sill you watch from.
 
@@ -34,7 +34,7 @@ Then open http://localhost:3210.
 | `npm run dev` | Development server on port 3210 |
 | `npm run build`, then `npm run start` | Production build and server on port 3210 |
 | `npm run typecheck` | Type check |
-| `npx tsx --test tests/*.test.ts` | All 35 tests |
+| `npx tsx --test tests/*.test.ts` | All 37 tests |
 
 Optional settings go in `.env.local` (copy `.env.example`): `WINDY_API_KEY` for extra cameras (never tried with a real key), `NEXT_PUBLIC_SITE_URL` for link previews, `IODA_URL` for testing.
 
@@ -42,15 +42,16 @@ Optional settings go in `.env.local` (copy `.env.example`): `WINDY_API_KEY` for 
 
 ### First page
 
+The page is the window itself, drawn live. Nothing on it is a picture of something else.
+
+- **The name on the glass.** The city is written in the mist as if by a finger, and it drips. Moving the pointer, or a finger on a phone, wipes the glass clear. The mist slowly comes back.
 - **Your city**, guessed from the browser's time zone and labelled as a guess. "Use my location" finds the nearest city.
-- **Look out your window** or **Sit in the garden**, with door pictures chosen to match the weather there.
-- **Satellites above you**: a live circle of every catalogued satellite above the horizon, also drawn over the globe. It opens a list.
-- **Space Station**: the next visible pass, when there is one.
-- **Find any city**, then make it yours or go back.
-- **Along the top**: Leave it on, Sit together and Share.
-- **Other windows**: up to six places with aurora, snow, rain, a clear night, bright weather or shooting stars.
-- **The planet, live**: all seven modes with their current answer. Each opens its own screen, and the Sill logo returns.
-- **Real camera**: a link beside the weather when a public camera is nearby.
+- **Look out from any city.** Type any city, or pick one of up to six where something is happening this minute. The glass mists over, the new name is written, and it clears onto that place. The room, the candle and the cat stay where they are.
+- **Two ways to sit**: window sill or garden. "Sit down" moves closer and brings the full controls.
+- **Look up**: the number of satellites above the city, what they do, a live circle of the whole sky, and the globe with every one of them drawn over it. If part of the catalogue is missing, the page says "at least".
+- **Other modes** holds everything else: the seven modes with their current answer, Leave it on, Sit together, Share, and a real camera when one is nearby.
+
+Without WebGL the page shows a still picture of the window. With reduced motion, the name appears at once and nothing swings or pushes in.
 
 ### Garden and window
 
@@ -62,7 +63,7 @@ Optional settings go in `.env.local` (copy `.env.example`): `WINDY_API_KEY` for 
 - Synthesised sound that matches the weather, and lamps you can switch off.
 - Keys: `V` garden or window, `L` lights, `M` sound, `Esc` back.
 
-### The planet, live
+### Other modes
 
 | Mode | What it answers | Main sources |
 |---|---|---|
@@ -109,11 +110,11 @@ How data reaches the page:
 |---|---|
 | `src/app` | Page, styles and API routes |
 | `src/components/App.tsx` | Ties the state together |
-| `src/components/Landing.tsx`, `Dome.tsx` | First page and satellite circle |
+| `src/components/Landing.tsx`, `OtherModes.tsx`, `Dome.tsx` | First page, the Other modes screen and the satellite circle |
 | `src/components/Home.tsx` | Mode screens |
 | `src/components/Seat.tsx`, `RealWindow.tsx` | Controls while watching, real camera view |
 | `src/components/Flights.tsx`, `Radio.tsx`, `SatellitePanel.tsx`, `Ambient.tsx`, `Together.tsx` | One feature each |
-| `src/gl` | Globe, garden, interior, sky, weather, satellites, lanterns |
+| `src/gl` | Globe, garden, interior, writing and mist on the glass (`breath.ts`), sky, weather, satellites, lanterns |
 | `src/audio` | Synthesised ambience |
 | `src/lib` | Astronomy, ranking, links, wording, satellites |
 | `src/lib/live` | One file per kind of outside source |
@@ -149,11 +150,11 @@ How data reaches the page:
 
 ## 6. What has been checked
 
-All on one Mac in Chrome, on 23 December 2026. Some measurements predate the latest change.
+All on one Mac in Chrome, on 23 and 25 December 2026. Some measurements predate the latest change.
 
 | Check | Result |
 |---|---|
-| Unit tests | 35 of 35 pass |
+| Unit tests | 37 of 37 pass |
 | Type check and production build | Pass |
 | Frame rate, first page | 60 fps at 1440x900 and 390x844 |
 | Frame rate, garden and window with eight people | 60 fps |
@@ -173,7 +174,8 @@ Not checked: real phones, other browsers, rooms between different networks, Inte
 - **Flights allow about 330 requests a day**, so only a few airports are fresh at once and a busy day can run out.
 - **Satellite positions are estimates.** The orbits are a download of about 1 MB, made after the globe loads.
 - **The time zone guess is often the wrong city.** In India it is always Kolkata. Some zones have no match and open on the best aurora instead.
-- **Door pictures are drawings**, with five kinds of weather. Overcast is a greyed version.
+- **Small pictures of the garden and window** on the mode screens are drawings, with five kinds of weather.
+- **The window needs a moment.** It appears after about 2.5 seconds here, and about 7.5 on a simulated slow phone. A misted picture and the city name show until then.
 - **The mode screens are still crowded** compared with the first page.
 - **Radio and cameras come and go.** Being listed does not mean a station or camera works today.
 
@@ -206,3 +208,4 @@ Not checked: real phones, other browsers, rooms between different networks, Inte
 | Phase 6 | Share this sky and Sit together |
 | Rename | Aurora Window became Sill |
 | First page | Your city's sky first, with every feature arranged around it |
+| The window | The first page became the live window, with everything else behind Other modes |

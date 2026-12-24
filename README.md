@@ -224,10 +224,12 @@ Unit tests: `npx tsx --test tests/together.test.ts`.
 
 ## The first page
 
-The first page shows one sky: the visitor's city. From there they can look out of the window, sit in the garden, or see the satellites above. Along the top are "Leave it on", "Sit together" and "Share". A shelf at the bottom has two rows: "Other windows", up to six places where something is happening now, and "The planet, live", the seven modes with their current answer. Choosing a mode opens its ranking and charts (`#sky` and the other mode links), and the Sill logo returns. An empty address opens the first page.
+The first page is the live window scene, not a picture of it. The city is written in the mist on the glass (`src/gl/breath.ts`), and a pointer or a finger wipes it. Choosing another city mists the glass over, swaps the world outside, and writes the new name. "Window sill" and "Garden" switch the seat, "Sit down" moves in and opens the full controls, and "Look up" rises to the globe and every satellite above the city. Everything else is behind "Other modes": the seven modes (`#sky` and the other mode links), "Leave it on", "Sit together", "Share" and a nearby real camera. An empty address opens the first page.
 
 The city starts as a guess from the browser's time zone, looked up in `src/data/zones.json` (`node scripts/zones.mjs` rebuilds it). It is labelled as a guess. Zones without a matching city open on tonight's best aurora. "Use my location" turns the position into the nearest city inside the browser, and only that city is kept, in local storage. Its rounded coordinates are sent to this site to read the weather, and they appear in the address once somebody sits down, because links have to work.
 
 The circle plots every catalogued satellite above the horizon, with north at the top and straight up in the middle. The globe shows those below 3,000 km at their true height. Positions are SGP4 estimates, refreshed every four seconds in one shared worker. Opening the page downloads about 1 MB of orbits after the globe has loaded.
 
-The pictures on the doors are drawings chosen to match the weather, not photographs.
+When part of the CelesTrak catalogue is missing, the count says "at least", and the partial answer is kept for one minute instead of thirty.
+
+The pictures on the mode screens' doors are drawings chosen to match the weather, not photographs.
