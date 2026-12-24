@@ -3,15 +3,15 @@ import os from 'node:os'
 import path from 'node:path'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-type Box = { v?: any; t: number; p?: Promise<any>; bad?: number; tried?: boolean }
+type Box = { v?: any; t: number; p?: Promise<any>; bad?: number; read?: Promise<void> }
 const boxes: Map<string, Box> = ((globalThis as any).__live ??= new Map())
 const DIR = path.join(os.tmpdir(), 'sill')
 const file = (k: string) => path.join(DIR, k.replace(/[^a-z0-9-]/gi, '_') + '.json')
 
-async function recall(key: string, b: Box) {
-  if (b.v !== undefined || b.tried) return
-  b.tried = true
-  try { const d = JSON.parse(await fs.readFile(file(key), 'utf8')); if (b.v === undefined) { b.v = d.v; b.t = d.t } } catch {}
+/** Reads the saved copy once. Everybody who asks meanwhile waits for that same read, so nobody goes upstream too early. */
+function recall(key: string, b: Box) {
+  if (b.v !== undefined) return
+  return (b.read ??= fs.readFile(file(key), 'utf8').then((s) => { const d = JSON.parse(s); if (b.v === undefined) { b.v = d.v; b.t = d.t } }).catch(() => {}))
 }
 /** What is already held for a key, without asking anyone. */
 export async function peek<T>(key: string): Promise<T | null> {
