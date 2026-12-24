@@ -54,14 +54,16 @@ export function MixPlot({ mix, at, x, h }: { mix: (number[] | null)[]; at: numbe
 export function DustPlot({ v, model, mean, last: seen = null, at, x, w, h }: { v: V; model: V | null; mean: number | null; last?: number | null; at: number; x: (i: number) => number; w: number; h: number }) {
   const all = [...v, ...(model ?? []), mean, seen].filter((q): q is number => q !== null), top = nice(Math.max(12, ...all) * 1.08), y = (q: number) => h - (q / top) * h, solid = v.some((q) => q !== null), q = solid ? v[at] : model?.[at]
   // the average's label sits wherever the lines leave it the most room
-  const my = mean === null ? 0 : y(mean) < 36 ? y(mean) + 18 : y(mean) - 7, room = (s: number) => Math.min(99, ...[...v, ...(model ?? [])].map((z, i) => { const p = x(i % v.length); return z === null || p < s - 6 || p > s + 136 ? 99 : Math.abs(y(z) - (my - 4)) }))
+  const my = mean === null ? 0 : y(mean) < 36 ? y(mean) + 18 : y(mean) - 7, clear = (s: number, ty: number, wide = 136) => Math.min(99, ...[...v, ...(model ?? [])].map((z, i) => { const p = x(i % v.length); return z === null || p < s - 6 || p > s + wide ? 99 : Math.abs(y(z) - (ty - 4)) })), room = (s: number) => clear(s, my)
   const mx = [0, 0.22, 0.42].map((k) => k * w).reduce((a, b) => (room(b) > room(a) + 6 ? b : a))
+  const tx = [0, 0.25, 0.5].map((k) => k * w).reduce((a, b) => (clear(b, 14, 64) > clear(a, 14, 64) + 6 ? b : a))
+  const ny = seen === null ? 0 : [y(seen) - 12, y(seen) + 22].filter((t) => t > 12 && t < h - 4 && (mean === null || Math.abs(y(mean) - (t - 4)) > 9)).reduce((a, b) => (clear(w - 135, b) > clear(w - 135, a) ? b : a), y(seen) - 12)
   const last = v.length - 1 - [...v].reverse().findIndex((z) => z !== null), first = v.findIndex((z) => z !== null)
   return (<>
-    <line className="grid" x1={0} x2={w} y1={0.5} y2={0.5} />{(mean === null || y(mean) > 24) && <text className="tick" x={0} y={14}>{top} µg/m³</text>}<line className="base" x1={0} x2={w} y1={h - 0.5} y2={h - 0.5} />
+    <line className="grid" x1={0} x2={w} y1={0.5} y2={0.5} />{(mean === null || y(mean) > 24) && <text className="tick" x={tx} y={14}>{top} µg/m³</text>}<line className="base" x1={0} x2={w} y1={h - 0.5} y2={h - 0.5} />
     {solid && <path className="wash" d={`${line(v, x, y)}L${x(last)} ${h}L${x(first)} ${h}Z`} />}
     {mean !== null && <><line className="ref" x1={0} x2={w} y1={y(mean)} y2={y(mean)} /><text className="tick" x={mx} y={my}>24 hour average, {Math.round(mean)}{y(mean) > 24 ? '' : ' µg/m³'}</text></>}
-    {seen !== null && <><line className="rise" x1={w} x2={w} y1={y(seen)} y2={y(mean ?? 0)} /><circle className="dot" cx={w} cy={y(seen)} r={6} /><text className="tick now" x={w - 13} y={y(seen) + 5} textAnchor="end">measured now, {Math.round(seen)}</text></>}
+    {seen !== null && <><line className="rise" x1={w} x2={w} y1={y(seen)} y2={y(mean ?? 0)} /><circle className="dot" cx={w} cy={y(seen)} r={6} /><text className="tick now" x={w - 13} y={ny} textAnchor="end">measured now, {Math.round(seen)}</text></>}
     {model && <path className={`ln model ${solid ? 'back' : ''}`} d={line(model, x, y)} />}
     {solid && <path className="ln" d={line(v, x, y)} />}{q != null && <circle className={`dot ${solid ? '' : 'soft'}`} cx={x(at)} cy={y(q)} r={solid ? 5 : 4} />}
   </>)

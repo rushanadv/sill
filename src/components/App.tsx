@@ -60,7 +60,6 @@ function useWindow(first: SkyPayload | null) {
     [loaded, setLoaded] = useState(false)
   const [lens, setLens] = useState<Lens>('sky'),
     [topics, setTopics] = useState(FIRST)
-  const [dud, setDud] = useState<Set<string>>(new Set())
   const [stage, setStage] = useState<'globe' | 'going' | 'sky'>('globe')
   const [hour, setHour] = useState(0),
     [sheet, setSheet] = useState(false)
@@ -121,6 +120,7 @@ function useWindow(first: SkyPayload | null) {
     stand,
     leave,
     swap,
+    setView,
     at,
   } = useScene(selection, engine, sound, stage, setStage, hour, sheet, setSheet, now, space, lens, data, mode, together.led)
   const live = useRef({ stage, spot, feeds, lens, mode: ranked, picked })
@@ -653,7 +653,7 @@ function useWindow(first: SkyPayload | null) {
             ? 'aurora'
             : 'meteors'
   const near1 = spot ? cams[spot.key] : undefined,
-    cam = near1?.find((q) => !dud.has(q.id)),
+    cam = near1?.[0],
     rest = fit(rows.filter((r) => r.key !== spot?.key))
 
   // ---- the chart that is also a clock
@@ -875,13 +875,22 @@ function useWindow(first: SkyPayload | null) {
       />
     )
 
+  const leaveOn = (kind: Journey) => {
+    setSatOpen(false)
+    if (front) {
+      setAloft(false)
+      engine.current?.away()
+    } else if (lens !== 'sky') go('sky')
+    setJourney(kind)
+    setAmbient(true)
+    void document.documentElement.requestFullscreen?.().catch(() => {})
+  }
   const screens = {
     Home: {
       satOpen,
       setSatOpen,
       rows,
       journey,
-      setJourney,
       ambient,
       setAmbient,
       sky,
@@ -903,18 +912,19 @@ function useWindow(first: SkyPayload | null) {
       loaded,
       noGl,
       enter,
-      pic,
       cam,
       openSheet,
-      setDud,
       now,
       chart,
       sheet,
       rest,
-      go,
       digest,
       space,
       strip,
+      explore,
+      leaveOn,
+      view,
+      setView,
       together,
       link,
       mine,
@@ -952,14 +962,7 @@ function useWindow(first: SkyPayload | null) {
       together,
       mine,
       link,
-      leaveOn: () => {
-        setSatOpen(false)
-        setAloft(false)
-        engine.current?.away()
-        setJourney('best')
-        setAmbient(true)
-        void document.documentElement.requestFullscreen?.().catch(() => {})
-      },
+      leaveOn,
       ended: () => setJourney(undefined),
       goHome: () => home && setPicked(rowOf(home)),
       view,
@@ -1047,7 +1050,7 @@ export function App({ first }: { first: SkyPayload | null }) {
             exit={() => {
               engine.current?.setMode(front ? 'aurora' : mode, lens)
               setAmbient(false)
-              if (front) screens.Landing.ended()
+              screens.Landing.ended()
             }}
           />
         )}

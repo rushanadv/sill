@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Report } from '@/lib/satellites'
 import { clock, skyCss } from '@/lib/words'
 import type { View } from '@/lib/types'
@@ -8,9 +8,10 @@ import { Mark } from './Home'
 import { OtherModes } from './OtherModes'
 import { Search } from './Search'
 import { useOrbits } from './useOrbits'
+import { usePopover } from './usePopover'
 /** The same six kinds the full list uses, in fewer words. */
 const KINDS = ['photograph the Earth', 'watch the weather', 'carry people', 'help you navigate', 'carry the internet', 'do everything else']
-const SEATS: [View, string][] = [
+export const SEATS: [View, string][] = [
   ['window', 'Window sill'],
   ['garden', 'Garden'],
 ]
@@ -19,11 +20,9 @@ export function Landing(p: Screens['Landing']) {
   const { sky, spot, home, atHome, facts, failed, cond, loaded, noGl, pic, offset, pass, passHidden, elsewhere, engine, satOpen } = p
   const { stage, view, perched, lit, up } = p
   const [report, setReport] = useState<Report | null | undefined>(),
-    [picking, setPicking] = useState(false),
     [status, setStatus] = useState(''),
     [wiped, setWiped] = useState(false)
-  const panel = useRef<HTMLDivElement>(null),
-    asked = useRef<HTMLButtonElement>(null)
+  const { open: picking, setOpen: setPicking, panel, button: asked, close } = usePopover()
   useOrbits(loaded && spot && stage === 'globe' && !sky && !satOpen ? spot : null, engine, setReport, true)
   const above = report?.totals.reduce((a, b) => a + b, 0) ?? 0,
     count = above ? above.toLocaleString('en') : null,
@@ -37,20 +36,9 @@ export function Landing(p: Screens['Landing']) {
     const t = setInterval(() => (engine.current?.wiped ?? 0) > 0.6 && setWiped(true), 400)
     return () => clearInterval(t)
   }, [glass, wiped, engine])
-  useEffect(() => {
-    if (!picking) return
-    if (matchMedia('(pointer: fine)').matches) panel.current?.querySelector('input')?.focus()
-    const off = (e: PointerEvent) => {
-      const at = e.target as Node
-      if (!panel.current?.contains(at) && !asked.current?.contains(at)) setPicking(false)
-    }
-    addEventListener('pointerdown', off)
-    return () => removeEventListener('pointerdown', off)
-  }, [picking])
   const shut = () => {
-      setPicking(false)
       setStatus('')
-      asked.current?.focus({ preventScroll: true })
+      close()
     },
     station = pass
       ? `Space Station ${passHidden ? 'passes' : 'visible'} at ${clock(pass.start, offset)}${passHidden ? ', behind cloud' : ''}`

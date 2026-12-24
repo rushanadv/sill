@@ -1,6 +1,8 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
+import { journeys, type Journey } from '@/lib/journey'
 import { LENSES } from '@/lib/lenses'
 import type { Lens } from '@/lib/live/types'
+import { writeSky } from '@/lib/skyLink'
 import type { Screens } from './App'
 import { CopyLink } from './Together'
 const SHOWS: Record<Lens, string> = {
@@ -13,7 +15,13 @@ const SHOWS: Record<Lens, string> = {
   air: 'Fine dust, rising and falling',
 }
 /** Everything that is not a window lives behind one button: seven ways to see the planet, and a few ways to stay. */
-export function OtherModes({ explore, digest, noGl, loaded, together, mine, link, leaveOn, cam, openSheet }: Screens['Landing']) {
+type Needs = Pick<
+  Screens['Landing'],
+  'explore' | 'digest' | 'noGl' | 'loaded' | 'together' | 'mine' | 'link' | 'leaveOn' | 'cam' | 'openSheet' | 'setSatOpen' | 'spot'
+>
+export function OtherModes({ explore, digest, noGl, loaded, together, mine, link, leaveOn, cam, openSheet, setSatOpen, spot, current }: Needs & { current?: Lens }) {
+  const [kind, setKind] = useState<Journey>('best'),
+    alone = !together.id && !together.state && !together.invite
   const box = useRef<HTMLDialogElement>(null),
     ask = useRef<HTMLButtonElement>(null),
     then = (f: () => void) => () => {
@@ -37,7 +45,7 @@ export function OtherModes({ explore, digest, noGl, loaded, together, mine, link
           <ul className="planet">
             {LENSES.map((l) => (
               <li key={l.id}>
-                <button onClick={then(() => explore(l.id))}>
+                <button disabled={together.led} aria-current={l.id === current ? 'page' : undefined} onClick={then(() => explore(l.id))}>
                   <b>{l.label}</b>
                   <span>{SHOWS[l.id]}</span>
                   <small>{digest[l.id]}</small>
@@ -46,18 +54,41 @@ export function OtherModes({ explore, digest, noGl, loaded, together, mine, link
             ))}
           </ul>
           <ul className="ways">
-            {!noGl && !together.id && (
+            {!noGl && alone && (
               <li>
-                <button disabled={!loaded} onClick={then(leaveOn)}>
+                <button disabled={!loaded} onClick={then(() => leaveOn(kind))}>
                   Leave it on
                 </button>
                 <p>Fill the screen and drift to a new sky every five minutes.</p>
+                <div className="journey-pick">
+                  <select aria-label="Journey" value={kind} onChange={(e) => setKind(e.target.value as Journey)}>
+                    {Object.entries(journeys).map(([id, title]) => (
+                      <option key={id} value={id}>
+                        {title}
+                      </option>
+                    ))}
+                  </select>
+                  <a
+                    href={'./' + writeSky({ lens: 'sky', topic: 'aurora', view: 'globe', place: null, time: null, journey: kind })}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label="Open this journey in a new tab"
+                  >
+                    New tab
+                  </a>
+                </div>
               </li>
             )}
-            {!together.id && (
+            {alone && (
               <li>
                 <button onClick={then(() => together.open(mine))}>Sit together</button>
                 <p>Up to eight people under the same sky.</p>
+              </li>
+            )}
+            {current && spot && (
+              <li>
+                <button onClick={then(() => setSatOpen(true))}>Satellites above</button>
+                <p>What could see {spot.name} right now.</p>
               </li>
             )}
             {cam && (

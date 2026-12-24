@@ -1,302 +1,188 @@
-import { writeSky } from '@/lib/skyLink'
-import { journeys, type Journey } from '@/lib/journey'
-import { credit } from '@/lib/windowCamera'
 import { LENSES } from '@/lib/lenses'
-import { type Lens, type SpacePayload } from '@/lib/live/types'
-import type { View } from '@/lib/types'
-import { ago } from '@/lib/words'
-import { Search } from './Search'
+import { type Lens } from '@/lib/live/types'
 import type { Screens } from './App'
-import { CopyLink, Held } from './Together'
-export function Home({
-  rows,
-  satOpen,
-  setSatOpen,
-  journey,
-  setJourney,
-  setAmbient,
-  sky,
-  choose,
-  lens,
-  topic,
-  setTopics,
-  setPicked,
-  spot,
-  none,
-  lead,
-  facts,
-  empty,
-  picked,
-  follow,
-  setFollow,
-  onPlace,
-  cond,
-  loaded,
-  noGl,
-  enter,
-  pic,
-  cam,
-  openSheet,
-  setDud,
-  now,
-  chart,
-  sheet,
-  rest,
-  go,
-  digest,
-  space,
-  strip,
-  together,
-  link,
-  mine,
-  toFront,
-}: Screens['Home']) {
+import { SEATS } from './Landing'
+import { OtherModes } from './OtherModes'
+import { Search } from './Search'
+import { Held } from './Together'
+import { usePopover } from './usePopover'
+/** What each mode looks for, and what its one lamplight button opens. Sky and weather open a seat instead. */
+const WORDS: Record<Lens, { one: string; more: string; open: string }> = {
+  sky: { one: 'Find a place', more: 'More places', open: 'Why this place' },
+  weather: { one: 'Find a place', more: 'More places', open: 'Why this place' },
+  internet: { one: 'Find a country', more: 'More countries', open: 'See the evidence' },
+  electricity: { one: 'Find a country', more: 'More countries', open: 'See the evidence' },
+  flights: { one: 'Find an airport', more: 'More airports', open: 'See the runways' },
+  radio: { one: 'Find a city', more: 'More cities', open: 'Listen' },
+  air: { one: 'Find a city', more: 'More cities', open: 'See the evidence' },
+}
+const countries = new Intl.DisplayNames('en', { type: 'region', fallback: 'code' })
+const landOf = (lens: Lens, sub: string) => (lens === 'radio' && /^[A-Z]{2}$/.test(sub) ? countries.of(sub) : sub)
+/** One mode: one answer on the left, the planet on the right, and one thing to press. */
+export function Home(p: Screens['Home']) {
+  const { rows, sky, choose, lens, topic, setTopics, setPicked, spot, none, lead, facts, empty, picked, follow, setFollow } = p
+  const { onPlace, cond, loaded, noGl, enter, openSheet, chart, sheet, rest, strip, together, toFront, view, setView } = p
   const led = together.led,
-    alone = !together.state && !together.invite
+    words = WORDS[lens],
+    topics = LENSES.find((l) => l.id === lens)!.topics,
+    near = lens === 'air' && topic === 'near' && !picked
+  const { open, setOpen, panel, button, close } = usePopover()
   return (
-    <>
-      <section className="home" aria-hidden={sky} inert={sky}>
-        <header className="top">
-          <button className="mark" onClick={toFront} disabled={led || !!together.invite} aria-label="Sill, back to your sky">
-            <Mark />
-            Sill
-          </button>
-          <Held on={led}>
-          <Search
-            choices={lens === 'flights' || lens === 'radio' ? rows : undefined}
-            onPick={(r) => choose(r.lat, r.lon, r.name, r.country)}
-            label={
-              lens === 'internet' || lens === 'electricity'
-                ? 'Find a country'
-                : lens === 'flights'
-                  ? 'Find an airport'
-                  : lens === 'air' || lens === 'radio'
-                    ? 'Find a city'
-                    : 'Find a place'
-            }
-          />
-          </Held>
-        </header>
+    <section className="home mode" aria-hidden={sky} inert={sky}>
+      <header className="top">
+        <button className="mark" onClick={toFront} disabled={led || !!together.invite} aria-label="Sill, back to your sky">
+          <Mark />
+          Sill
+        </button>
+        <OtherModes {...p} current={lens} />
+      </header>
 
-        <div className="say" id="choose">
-          {LENSES.find((l) => l.id === lens)!.topics.length > 1 && (
-            <div className="topics" role="group" aria-label="What to rank">
-              {LENSES.find((l) => l.id === lens)!.topics.map((t) => (
-                <button
-                  key={t.id}
-                  disabled={led}
-                  aria-pressed={t.id === topic}
-                  onClick={() => {
-                    setTopics((q) => ({ ...q, [lens]: t.id }))
-                    setPicked(null)
-                  }}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
-          )}
-          <h1 className={(spot?.name ?? none[1]).length > 12 ? 'long' : ''}>
-            <span className="lead">{spot ? lead : none[0]}</span>{' '}
-            <span className="where" key={`${lens}${spot?.key ?? 'none'}`}>
-              {spot ? spot.name : none[1]}
-            </span>
-          </h1>
-          {(facts.length > 0 || spot?.sub) && (
-            <ul className="facts" key={`f${lens}${spot?.key}`}>
-              {spot?.sub && <li className="land">{spot.sub}</li>}
-              {facts.map((f, i) => (
-                <li key={i} className={i ? undefined : 'main'}>
-                  {f}
-                </li>
-              ))}
-            </ul>
-          )}
-          {empty && <p className="note">{empty}</p>}
-          {lens === 'air' &&
-            topic === 'near' &&
-            !picked &&
-            (follow ? (
-              <p className="also">
-                <button
-                  disabled={led}
-                  onClick={() => {
-                    setFollow(null)
-                    try {
-                      localStorage.removeItem('follow')
-                    } catch {}
-                  }}
-                >
-                  Follow a different city
-                </button>
-              </p>
-            ) : (
-              <Held on={led}>
-              <Search inline onPick={(r) => choose(r.lat, r.lon, r.name, r.country)} label="Type your city" />
-              </Held>
-            ))}
-
-          {onPlace && spot && (
-            <div className="doors">
-              {(['garden', 'window'] as View[]).map((v) => (
-                <button key={v} className={`door ${v}`} disabled={!cond || !loaded || noGl || led} onClick={() => void enter(v)}>
-                  <span className="pic" aria-hidden="true">
-                    <img src={`/views/${pic}-${v}.webp`} alt="" width={420} height={520} />
-                    {v === 'window' && <b />}
-                  </span>
-                  <span className="cap">{v === 'garden' ? 'Sit in the garden' : 'Stay by the window'}</span>
-                </button>
-              ))}
-              {cam && (
-                <div className={`door real ${cam.kind}`}>
-                  <button onClick={openSheet}>
-                    <span className="pic" aria-hidden="true">
-                      <img
-                        key={cam.id}
-                        src={cam.img}
-                        alt=""
-                        referrerPolicy="no-referrer"
-                        onError={() => setDud((q) => new Set(q).add(cam.id))}
-                      />
-                    </span>
-                    <span className="cap">See the real camera</span>
-                    <small>
-                      {cam.km} km away, {ago(cam.taken ?? 0, now || Date.now())}
-                    </small>
-                  </button>
-                  <a href={cam.link} target="_blank" rel="noreferrer">
-                    {credit(cam)}
-                  </a>
-                </div>
-              )}
-            </div>
-          )}
-          {lens === 'sky' && !noGl && alone && (
-            <div className="leave-on">
-              <select aria-label="Journey" value={journey ?? 'best'} onChange={(e) => setJourney(e.target.value as Journey)}>
-                {Object.entries(journeys).map(([id, title]) => (
-                  <option key={id} value={id}>
-                    {title}
-                  </option>
-                ))}
-              </select>
+      <div className="answer" id="choose">
+        {topics.length > 1 && (
+          <div className="topics" role="group" aria-label="What to rank">
+            {topics.map((t) => (
               <button
-                disabled={!loaded}
+                key={t.id}
+                disabled={led}
+                aria-pressed={t.id === topic}
                 onClick={() => {
-                  setJourney(journey ?? 'best')
-                  setAmbient(true)
-                  void document.documentElement.requestFullscreen?.().catch(() => {})
+                  setTopics((q) => ({ ...q, [lens]: t.id }))
+                  setPicked(null)
                 }}
               >
-                Leave it on
-              </button>
-              <a
-                href={
-                  './' + writeSky({ lens: 'sky', topic: 'aurora', view: 'globe', place: null, time: null, journey: journey ?? 'best' })
-                }
-                target="_blank"
-                rel="noreferrer"
-                aria-label="Open journey link in a new tab"
-              >
-                Link
-              </a>
-            </div>
-          )}
-          <Held on={led}>{chart}</Held>
-          {noGl && (
-            <p className="note">
-              This browser has WebGL turned off, so the globe and skies cannot be drawn. The live readings still work.
-            </p>
-          )}
-          <p className="also">
-            {spot && (
-              <>
-              <button onClick={openSheet} aria-expanded={sheet}>
-                {lens === 'flights'
-                  ? 'Runways and approaches'
-                  : lens === 'radio'
-                    ? 'Listen and see coverage'
-                    : onPlace
-                      ? 'Why this place'
-                      : 'See the evidence'}
-              </button>
-              <button aria-expanded={satOpen} onClick={() => setSatOpen(true)}>
-                What could see this place
-              </button>
-              {picked && !led && <button onClick={() => setPicked(null)}>Back to the top answer</button>}
-              </>
-            )}
-              <CopyLink link={() => link()} label="Share this sky" />
-              {alone && <button onClick={() => together.open(mine)}>Sit together</button>}
-          </p>
-          {rest.length > 0 && (
-            <ol className="rest" aria-label="Next in the ranking" start={2}>
-              {rest.map((r) => (
-                <li key={r.key}>
-                  <button disabled={led} onClick={() => setPicked(r)}>
-                    <b>{r.name}</b>
-                    <small>{r.value}</small>
-                  </button>
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
-
-        <div className="low">
-          <nav className="modes" aria-label="What to look at">
-            {LENSES.map((l) => (
-              <button key={l.id} aria-pressed={l.id === lens} disabled={led} onClick={() => go(l.id)}>
-                <strong>{l.label}</strong>
-                <small>{digest[l.id]}</small>
+                {t.label}
               </button>
             ))}
-          </nav>
-          <div className="side">
-            {lens === 'sky' && topic === 'aurora' && space && <Wind s={space} />}
-            <Held on={led}>{strip}</Held>
-            {!onPlace && lens !== 'flights' && lens !== 'radio' && <Scale lens={lens} />}
           </div>
+        )}
+        <h1 className={(spot?.name ?? none[1]).length > 12 ? 'long' : ''}>
+          <span className="lead">{spot ? lead : none[0]}</span>{' '}
+          <span className="where" key={`${lens}${spot?.key ?? 'none'}`}>
+            {spot ? spot.name : none[1]}
+          </span>
+        </h1>
+        {(facts.length > 0 || spot?.sub) && (
+          <ul className="facts" key={`f${lens}${spot?.key}`}>
+            {spot?.sub && <li className="land">{landOf(lens, spot.sub)}</li>}
+            {facts.map((f, i) => (
+              <li key={i} className={i ? undefined : 'main'}>
+                {f}
+              </li>
+            ))}
+          </ul>
+        )}
+        {empty && <p className="note">{empty}</p>}
+        {near && !follow && (
+          <Held on={led}>
+            <Search inline onPick={(r) => choose(r.lat, r.lon, r.name, r.country)} label="Type your city" />
+          </Held>
+        )}
+        <Held on={led}>{chart}</Held>
+        {noGl && (
+          <p className="note">This browser has WebGL turned off, so the globe and skies cannot be drawn. The live readings still work.</p>
+        )}
+        {spot && (
+          <div className="go">
+            {onPlace ? (
+              <>
+                <div className="sit">
+                  <div className="flip" data-v={view === 'window' ? 'garden' : 'window'} role="group" aria-label="Where to sit">
+                    {SEATS.map(([v, label]) => (
+                      <button key={v} aria-pressed={view === v} disabled={led} onClick={() => setView(v)}>
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <button className="press" disabled={!cond || !loaded || noGl || led} onClick={() => void enter(view)}>
+                    Sit down
+                  </button>
+                </div>
+                <button className="quiet" onClick={openSheet} aria-expanded={sheet}>
+                  {words.open}
+                </button>
+              </>
+            ) : (
+              <button className="press" onClick={openSheet} aria-expanded={sheet}>
+                {words.open}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="ledge">
+        <div className="place">
+        {!picked && rest.length > 1 && (
+          <p className="now">
+            Next: {rest.slice(0, 3).map((r) => r.name).join(', ')}
+          </p>
+        )}
+        <p className="from">
+          <button ref={button} disabled={led} aria-expanded={open} aria-controls="places" onClick={() => setOpen(!open)}>
+            {words.more}
+          </button>
+          {picked && !led && <button onClick={() => setPicked(null)}>Back to the top answer</button>}
+          {near && follow && (
+            <button
+              disabled={led}
+              onClick={() => {
+                setFollow(null)
+                try {
+                  localStorage.removeItem('follow')
+                } catch {}
+              }}
+            >
+              Follow a different city
+            </button>
+          )}
+        </p>
         </div>
-      </section>
-    </>
-  )
-}
-/** What is on its way from the Sun, in one breath. */
-function Wind({ s }: { s: SpacePayload }) {
-  const w = s.wind,
-    b = w?.bz
-  if (!w && !s.power) return null
-  return (
-    <p className="wind">
-      {w?.speed != null && (
-        <>
-          Solar wind <b>{w.speed} km/s</b>
-        </>
+        <div className="side">
+          <Held on={led}>{strip}</Held>
+          {!onPlace && lens !== 'flights' && lens !== 'radio' && <Scale lens={lens} />}
+        </div>
+      </div>
+
+      {open && !led && (
+        <div
+          className="cities"
+          id="places"
+          ref={panel}
+          role="dialog"
+          aria-label={words.more}
+          onKeyDown={(e) => e.key === 'Escape' && !e.defaultPrevented && close()}
+        >
+          <Search
+            choices={lens === 'flights' || lens === 'radio' ? rows : undefined}
+            onPick={(r) => {
+              choose(r.lat, r.lon, r.name, r.country)
+              close()
+            }}
+            label={words.one}
+          />
+          {rest.length > 0 && (
+            <>
+              <h2>Next in the ranking</h2>
+              <ol>
+                {rest.map((r) => (
+                  <li key={r.key}>
+                    <button
+                      onClick={() => {
+                        setPicked(r)
+                        close()
+                      }}
+                    >
+                      <b>{r.name}</b>
+                      <small>{r.value}</small>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </>
+          )}
+        </div>
       )}
-      {b != null &&
-        (Math.abs(b) < 1 ? (
-          <>, field close to zero</>
-        ) : (
-          <>
-            , field{' '}
-            <b>
-              {Math.abs(b)} nT {b < 0 ? 'south' : 'north'}
-            </b>
-            {b < -3 ? ', which feeds the aurora' : b > 0 ? ', which holds it back' : ''}
-          </>
-        ))}
-      {w ? '. ' : ''}
-      {s.storm && (
-        <>
-          NOAA has a{' '}
-          <b>
-            G{s.storm.level} storm {s.storm.kind}
-          </b>{' '}
-          out.
-        </>
-      )}
-    </p>
+    </section>
   )
 }
 function Scale({ lens }: { lens: Lens }) {

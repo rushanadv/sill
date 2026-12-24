@@ -75,10 +75,10 @@ Without WebGL the page shows a still picture of the window. With reduced motion,
 | Radio | Stations you can play in a city, recent headlines | Radio Browser, GDELT |
 | Air | Biggest changes, your city, India | Sensor.Community, AirNow, UBA, CPCB, NEA, Copernicus |
 
-Modes have a ranking and an evidence panel. Weather, Electricity, Internet and Air can replay recent hours when there is data.
+Every mode screen has the same shape: one answer on the left, the planet on the right, and one button. Sky and Weather offer a seat (window sill or garden). The others open their evidence, runways or stations. "More places" opens the search and the rest of the ranking, and "Other modes" switches screens. Weather, Electricity, Internet and Air can replay recent hours when there is data.
 
-- **Leave it on**: a fullscreen journey that changes place about every five minutes. It can follow the aurora, the sunset or the best sky right now.
-- **What could see this place**: satellites above any place, with estimated coverage for Landsat and Sentinel-2.
+- **Leave it on** (under Other modes): a fullscreen journey that changes place about every five minutes. It can follow the aurora, the sunset or the best sky right now.
+- **Satellites above** (under Other modes): satellites above any place, with estimated coverage for Landsat and Sentinel-2.
 
 ### Sharing
 
@@ -174,9 +174,7 @@ Not checked: real phones, other browsers, rooms between different networks, Inte
 - **Flights allow about 330 requests a day**, so only a few airports are fresh at once and a busy day can run out.
 - **Satellite positions are estimates.** The orbits are a download of about 1 MB, made after the globe loads.
 - **The time zone guess is often the wrong city.** In India it is always Kolkata. Some zones have no match and open on the best aurora instead.
-- **Small pictures of the garden and window** on the mode screens are drawings, with five kinds of weather.
 - **The window needs a moment.** It appears after about 2.5 seconds here, and about 7.5 on a simulated slow phone. A misted picture and the city name show until then.
-- **The mode screens are still crowded** compared with the first page.
 - **Radio and cameras come and go.** Being listed does not mean a station or camera works today.
 
 ## 8. Before a public launch
@@ -193,7 +191,6 @@ Not checked: real phones, other browsers, rooms between different networks, Inte
 
 - **Rooms:** kept in memory for now, by choice.
 - **Plane-spotting places:** five are drafted in [WATCH-PLACES.md](WATCH-PLACES.md). They stay hidden in the app until reviewed.
-- **Next design step:** tidy the mode screens to match the first page.
 
 ## 10. How it got here
 
@@ -209,3 +206,4 @@ Not checked: real phones, other browsers, rooms between different networks, Inte
 | Rename | Aurora Window became Sill |
 | First page | Your city's sky first, with every feature arranged around it |
 | The window | The first page became the live window, with everything else behind Other modes |
+| The modes | All seven mode screens now share the first page's calm layout |

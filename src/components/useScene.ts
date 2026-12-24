@@ -166,5 +166,5 @@ export function useScene(
     }
   }, [stage, view, sheet, leave, swap, toggleSound, led])
 
-  return { ...station, view, seated, idle, lamp, setLamp, snd, toggleSound, info, enter, stand, leave, swap, at }
+  return { ...station, view, seated, idle, lamp, setLamp, snd, toggleSound, info, enter, stand, leave, swap, setView, at }
 }

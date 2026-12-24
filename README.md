@@ -116,7 +116,7 @@ common design and cannot catch every provider's placeholder.
 
 ## Leave it on
 
-In Sky, choose a journey and press Leave it on. Each link opens ready to start on a gesture.
+Under "Other modes", choose a journey and press Leave it on. Each link opens ready to start on a gesture.
 
 * [Follow the aurora](./#sky?journey=aurora) uses the ranked NOAA forecast in darkness.
 * [Follow the sunset](./#sky?journey=sunset) looks for a descending sun within ten degrees of the horizon.
@@ -232,4 +232,4 @@ The circle plots every catalogued satellite above the horizon, with north at the
 
 When part of the CelesTrak catalogue is missing, the count says "at least", and the partial answer is kept for one minute instead of thirty.
 
-The pictures on the mode screens' doors are drawings chosen to match the weather, not photographs.
+Each mode screen has one answer, the planet beside it and one button to press. "More places" (or countries, airports, cities) opens the search and the rest of the ranking. The solar wind reading is under "Why this place", and "Satellites above" is under "Other modes".
