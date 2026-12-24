@@ -26,7 +26,7 @@ export function useScene(
   led: boolean,
 ) {
   const { spot, cond, forecast, cast1 } = selection
-  const [view, setView] = useState<View>('garden'),
+  const [view, setView] = useState<View>('window'),
     [idle, setIdle] = useState(false),
     [seated, setSeated] = useState(false)
   const station = useStationPass(now, space, spot, lens, forecast, engine, data, setSheet)
@@ -35,6 +35,19 @@ export function useScene(
     [snd, setSnd] = useState(true),
     [info, setInfo] = useState<EngineInfo | null>(null)
   // ---- garden and window
+  const scene = (v: View, c: Conditions, t: number) => ({
+    place: spot!.place!,
+    now: { ...c, sunAlt: sunAlt(spot!.lat, spot!.lon, t) },
+    time: t,
+    mode,
+    view: v,
+    shower: data?.shower ?? null,
+    meteorRate: rateAt(data?.shower ?? null, spot!, c),
+  })
+  /** On the first page the window is already there, before anyone sits down at it. */
+  const stand = () => {
+    if (engine.current && spot?.place && cond) void engine.current.stand(scene(view, cond, timeNow()), spot.name)
+  }
   const enter = async (v: View) => {
     const e = engine.current
     if (!e || !spot?.place || !cond || stage !== 'globe') return
@@ -51,15 +64,7 @@ export function useScene(
       sound.current.set(c, v, lamp)
       sound.current.start()
     }
-    const i = await e.enter({
-      place: spot.place,
-      now: { ...c, sunAlt: sunAlt(spot.lat, spot.lon, t) },
-      time: t,
-      mode,
-      view: v,
-      shower: data?.shower ?? null,
-      meteorRate: rateAt(data?.shower ?? null, spot, c),
-    })
+    const i = await e.enter(scene(v, c, t))
     setInfo(i)
     setStage('sky')
   }
@@ -161,5 +166,5 @@ export function useScene(
     }
   }, [stage, view, sheet, leave, swap, toggleSound, led])
 
-  return { ...station, view, seated, idle, lamp, setLamp, snd, toggleSound, info, enter, leave, swap, at }
+  return { ...station, view, seated, idle, lamp, setLamp, snd, toggleSound, info, enter, stand, leave, swap, at }
 }

@@ -1,6 +1,7 @@
 import {radioSet} from './radio'
 import * as THREE from 'three'
 import { Drops } from './drops'
+import { Breath } from './breath'
 import { radial } from './garden'
 import { makeCat, type CatLight } from './cat'
 import { makeNoise2, rng } from './noise'
@@ -24,6 +25,12 @@ export class Interior {
   scene = new THREE.Scene()
   camera = new THREE.PerspectiveCamera(ROOM_FOV, 1, 0.05, 30)
   drops: Drops | null = null
+  breath: Breath | null = null
+  /** What is written on the glass, so that it can be written again when the window changes size. */
+  private said: { name: string; family: string } | null = null
+  /** Standing a little way back from the sill leaves room for words around the window. */
+  back = 0
+  mist = { amount: 0, everywhere: 0, ink: 0 }
   sky = new THREE.DirectionalLight(0x88aaff, 1)
   hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1)
   candle = new THREE.PointLight(0xffb274, 1, 6, 1.6)
@@ -47,6 +54,7 @@ export class Interior {
       uReal: {value: false},
       ...u, uOut: outdoor, uDrops: { value: null }, uWipe: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uSize: { value: new THREE.Vector2(1, 1) }, uPanes: { value: new THREE.Vector2(3, 2) },
       uSteam: { value: 0 }, uFrost: { value: 0 }, uWet: { value: 0 }, uCandle: { value: new THREE.Vector2() }, uFlick: { value: 1 },
+      uInk: { value: null }, uHand: { value: null }, uMist: { value: new THREE.Vector4() },
     }
     this.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: radial(), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, color: 0xff9a4a }))
     this.scene.add(this.sky, this.sky.target, this.hemi, this.candle, this.lamp)
@@ -65,7 +73,7 @@ export class Interior {
     const room = (this.room = new THREE.Group())
     const vis = 2 * Math.tan((ROOM_FOV * Math.PI) / 360) * DIST * this.aspect
     const W = (this.wx = THREE.MathUtils.clamp(vis * (this.aspect < 1 ? 0.86 : 0.74), 0.6, 2.75))
-    const cols = W > 1.9 ? 4 : W > 1.2 ? 3 : 2, rows = this.aspect < 1 ? 3 : 2
+    const cols = this.aspect < 1 ? 1 : 2, rows = this.aspect < 1 ? 2 : 1
     const std = (color: number, rough = 0.85, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, ...extra })
     const wall = std(0x6b776f, 0.95), frame = std(0xc4bcab, 0.55), sillM = std(0xffffff, 0.5, { map: this.wood })
     const add = (m: THREE.Material, w: number, h: number, d: number, x: number, y: number, z: number) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); room.add(b); return b }
@@ -87,6 +95,8 @@ export class Interior {
 
     // glass
     this.drops?.dispose(); this.drops = new Drops(W / WH); this.gu.uDrops.value = this.drops.tex; this.gu.uWipe.value = this.drops.wipe
+    this.breath?.dispose(); this.breath = new Breath(W / WH); this.gu.uInk.value = this.breath.ink; this.gu.uHand.value = this.breath.hand
+    if (this.said) this.write(this.said.name, this.said.family, true)
     ;(this.gu.uSize.value as THREE.Vector2).set(W, WH); (this.gu.uPanes.value as THREE.Vector2).set(cols, rows)
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(W, WH), new THREE.ShaderMaterial({ uniforms: this.gu, vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);} `, fragmentShader: GLASS }))
     glass.position.set(0, WY, zg); room.add(glass)
@@ -163,6 +173,21 @@ export class Interior {
     this.pet = makeCat(this.catL, this.u.uNoise); this.pet.all.position.set(kx, y + 0.028, z - 0.03); this.pet.all.rotation.y = 0.20; room.add(this.pet.all)
   }
 
+  write(name: string, family: string, instant = false) {
+    this.said = { name, family }
+    this.breath?.write(name, family, this.aspect < 1 ? { x: 0.06, y: 0.115, w: 0.88, h: 0.34 } : { x: 0.03, y: 0.07, w: 0.455, h: 0.6 }, instant)
+  }
+  /** Where a point on the screen meets the glass, or nothing if it misses. */
+  private ray = new THREE.Raycaster()
+  private pane = new THREE.Plane(new THREE.Vector3(0, 0, 1), DIST)
+  private spot = new THREE.Vector3()
+  touch(x: number, y: number) {
+    this.ray.setFromCamera(new THREE.Vector2(x, y), this.camera)
+    if (!this.ray.ray.intersectPlane(this.pane, this.spot)) return
+    const u = this.spot.x / this.wx + 0.5, v = (this.spot.y - WY) / WH + 0.5
+    if (u > 0 && u < 1 && v > 0 && v < 1) this.breath?.touch(u, v)
+  }
+
   private steam(x: number, y: number, z: number) {
     const N = 20, g = new THREE.BufferGeometry(), r = rng(5), a = new Float32Array(N * 3); for (let i = 0; i < a.length; i++) a[i] = r()
     g.setAttribute('position', new THREE.BufferAttribute(a, 3))
@@ -173,14 +198,16 @@ export class Interior {
     return m
   }
 
-  /** Along the top of the window, or its upper bar on a tall screen, close enough together to fit the narrowest one. */
+  /** Along the top of the clear pane, away from the writing, or its upper bar on a tall screen, close enough together to fit the narrowest one. */
   hang = (place: number) => {
-    const gap = Math.min(0.17, this.wx / 9.5)
-    return { at: new THREE.Vector3(place * gap - (this.aspect > 1 ? this.wx * 0.16 : 0), WY + WH / 2 - (this.aspect < 1 ? WH / 3 : 0.05), -DIST + 0.13), size: Math.min(0.36, gap * 2.6) }
+    const wide = this.aspect > 1, gap = Math.min(0.17, this.wx / (wide ? 17 : 9.5))
+    return { at: new THREE.Vector3(place * gap + (wide ? this.wx * 0.25 : 0), WY + WH / 2 - (this.aspect < 1 ? WH / 2 : 0.05), -DIST + 0.13), size: Math.min(0.36, gap * 2.6) }
   }
 
   update(dt: number, time: number, s: { rain: number; snow: number; temp: number; lamp: number; skyCol: THREE.Color; skyPow: number; look: { x: number; y: number }; pitch: number; yaw: number; fogged: number }) {
     this.drops?.update(dt, s.rain)
+    this.breath?.update(dt)
+    ;(this.gu.uMist.value as THREE.Vector4).set(this.mist.amount, this.mist.everywhere, this.mist.ink, this.aspect < 1 ? 1 : 0)
     const fl = 1 + (Math.sin(time * 9.1) * 0.04 + Math.sin(time * 14.7 + 1) * 0.03 + Math.sin(time * 3.3) * 0.05)
     const L = s.lamp
     this.candle.intensity = 0.30 * fl * L; this.lamp.intensity = 0.42 * L
@@ -189,7 +216,8 @@ export class Interior {
     this.sky.color.copy(s.skyCol); this.sky.intensity = (s.skyPow * 3.2) / (1 + s.skyPow * 1.6)
     this.hemi.color.copy(s.skyCol); this.hemi.groundColor.setRGB(0.5, 0.32, 0.2); this.hemi.intensity = s.skyPow * 0.46 + 0.012
     this.gu.uFrost.value = THREE.MathUtils.clamp((-s.temp - 1) / 16, 0, 1); this.gu.uSteam.value = s.fogged; this.gu.uWet.value = s.rain > 0.02 ? 1 : 0
-    this.camera.position.set(s.look.x * 0.10, s.look.y * 0.05, 0); this.camera.rotation.set(s.pitch, s.yaw, 0, 'YXZ')
+    const tall = this.aspect < 1, bk = this.back
+    this.camera.position.set(s.look.x * 0.10, s.look.y * 0.05 - bk * (tall ? 0.24 : 0.085), bk * (tall ? 0.62 : 0.26)); this.camera.rotation.set(s.pitch, s.yaw, 0, 'YXZ')
     const L0 = this.catL, warm = fl * L
     ;(L0.uCandleP.value as THREE.Vector3).copy(this.candle.position); (L0.uCandleC.value as THREE.Color).setRGB(1, 0.50, 0.20).multiplyScalar(0.30 * warm)
     ;(L0.uLampC.value as THREE.Color).setRGB(1, 0.62, 0.34).multiplyScalar(1.5 * L); (L0.uSkyC.value as THREE.Color).copy(s.skyCol).multiplyScalar(0.05 * L + (s.skyPow * 2.6) / (1 + s.skyPow * 1.5))
@@ -231,7 +259,7 @@ void main(){ vec3 V=normalize(vW-cameraPosition); float g=texture(uNoise,vec2(vW
   float F=0.05+0.95*pow(1.0-max(dot(-V,vec3(0.0,1.0,0.0)),0.0),4.0); s/=1.0+dot(s,vec3(0.33))*0.8; gl_FragColor=vec4(s*F*bar*in0*0.62*(1.0-smoothstep(0.30,0.48,d)*0.5),1.0); }`
 
 const GLASS = /* glsl */ `
-uniform bool uReal; uniform sampler2D uOut,uDrops,uWipe,uNoise; uniform vec2 uRes,uSize,uPanes,uCandle; uniform float uSteam,uFrost,uWet,uFlick,uSnow,uTime; uniform vec3 uAmb,uKeyCol; varying vec2 vUv;
+uniform bool uReal; uniform sampler2D uOut,uDrops,uWipe,uNoise,uInk,uHand; uniform vec4 uMist; uniform vec2 uRes,uSize,uPanes,uCandle; uniform float uSteam,uFrost,uWet,uFlick,uSnow,uTime; uniform vec3 uAmb,uKeyCol; varying vec2 vUv;
 vec3 soft(vec2 uv,float r){ vec3 s=vec3(0.0); float w=0.0; float asp=uRes.y/uRes.x; for(int i=0;i<14;i++){ float f=float(i)+0.5; float a=f*2.39996; float q=sqrt(f/14.0); vec2 o=vec2(cos(a)*asp,sin(a))*q*r; float k=1.0-q*0.5; s+=textureLod(uOut,clamp(uv+o,0.001,0.999),max(0.0,log2(r*uRes.y*0.30))).rgb*k; w+=k; } return s/w; }
 void main(){
   vec2 suv=gl_FragCoord.xy/uRes; vec2 m=vUv*uSize; vec2 pane=fract(vUv*uPanes); vec2 pid=floor(vUv*uPanes); vec2 ps=uSize/uPanes; vec2 pm=pane*ps;
@@ -253,6 +281,19 @@ void main(){
   // a lamp and its shade somewhere behind you
   { vec2 l=(vUv-vec2(0.845,0.70)+wav*3.0)*vec2(uSize.x/uSize.y,1.0); float hw=mix(0.105,0.066,clamp(l.y/0.13+0.5,0.0,1.0)); float sh=smoothstep(hw+0.010,hw-0.012,abs(l.x))*smoothstep(0.075,0.060,abs(l.y)); float st=smoothstep(0.006,0.002,abs(l.x))*smoothstep(-0.30,-0.29,l.y)*step(l.y,-0.06);
     c+=warm*vec3(1.0,1.15,1.3)*(sh*(0.030+0.030*exp(-dot(l,l)*160.0))+st*0.006+0.010*exp(-dot(l,l)*9.0)); }
+  // breath on the glass, thickest around the name, and wherever a finger has been it is clear
+  float ink=0.0; vec4 lo=texture(uNoise,m*0.42+0.3);
+  if(uMist.x>0.002){
+    float thick=uMist.w>0.5?smoothstep(0.36,0.70,vUv.y+(lo.g-0.5)*0.16):smoothstep(0.84,0.46,vUv.x+(lo.g-0.5)*0.18)*mix(0.50,1.0,smoothstep(0.02,0.46,vUv.y+(lo.b-0.5)*0.2));
+    thick=max(thick,uMist.y); ink=texture(uInk,vUv).r*uMist.z; float hand=smoothstep(0.0,0.85,texture(uHand,vUv).r);
+    float mist=uMist.x*thick*(0.86+0.20*nz.r+0.10*(nf.g-0.5))*(1.0-hand); mist=clamp(mist,0.0,0.97);
+    float day=dot(uAmb,vec3(0.33)); vec3 milk=blur*0.62+uAmb*0.30+vec3(0.046,0.060,0.076)*(1.0+day*1.6)+warm*0.050*exp(-cd*2.6);
+    c=mix(c,milk,mist*0.94);
+    float lip=clamp(texture(uInk,vUv+vec2(0.0,0.0034)).r-texture(uInk,vUv-vec2(0.0,0.0034)).r,0.0,1.0)*uMist.z;
+    vec3 seen=textureLod(uOut,suv+wav*2.0,0.6).rgb*mix(0.42,0.20,smoothstep(0.03,0.35,day))+warm*0.004;
+    c=mix(c,seen,ink*mist*0.96); c+=milk*lip*mist*0.16;
+    fog=max(fog,mist);
+  }
   float opacity=0.035+fog*0.22+min(0.32,c.r*1.9);
   // drops
   if(da>0.0){ vec2 o=-nrm*vec2(0.055,0.085)*(0.5+0.6*dr.b); vec3 rf=textureLod(uOut,clamp(suv+o,0.002,0.998),1.5).rgb; float rim=smoothstep(0.55,1.0,length(nrm)); 

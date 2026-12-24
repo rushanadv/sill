@@ -1,186 +1,241 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Report } from '@/lib/satellites'
 import { clock, skyCss } from '@/lib/words'
-import { LENSES } from '@/lib/lenses'
 import type { View } from '@/lib/types'
 import type { Screens } from './App'
 import { Dome } from './Dome'
 import { Mark } from './Home'
+import { OtherModes } from './OtherModes'
 import { Search } from './Search'
-import { CopyLink } from './Together'
 import { useOrbits } from './useOrbits'
-/** The first page. Things to do along the top, one sky in the middle, and the rest of the planet on a shelf below. */
-export function Landing({
-  sky,
-  spot,
-  home,
-  atHome,
-  lead,
-  facts,
-  failed,
-  cond,
-  loaded,
-  noGl,
-  pic,
-  cam,
-  offset,
-  pass,
-  passHidden,
-  elsewhere,
-  engine,
-  satOpen,
-  stage,
-  setSatOpen,
-  openSheet,
-  choose,
-  setPicked,
-  settle,
-  locate,
-  enter,
-  explore,
-  goHome,
-  digest,
-  together,
-  mine,
-  link,
-  leaveOn,
-}: Screens['Landing']) {
+/** The same six kinds the full list uses, in fewer words. */
+const KINDS = ['photograph the Earth', 'watch the weather', 'carry people', 'help you navigate', 'carry the internet', 'do everything else']
+const SEATS: [View, string][] = [
+  ['window', 'Window sill'],
+  ['garden', 'Garden'],
+]
+/** The first page is the window itself. The city is written on the glass, and everything to press lies on the ledge below. */
+export function Landing(p: Screens['Landing']) {
+  const { sky, spot, home, atHome, facts, failed, cond, loaded, noGl, pic, offset, pass, passHidden, elsewhere, engine, satOpen } = p
+  const { stage, view, perched, lit, up } = p
   const [report, setReport] = useState<Report | null | undefined>(),
-    [status, setStatus] = useState('')
+    [picking, setPicking] = useState(false),
+    [status, setStatus] = useState(''),
+    [wiped, setWiped] = useState(false)
+  const panel = useRef<HTMLDivElement>(null),
+    asked = useRef<HTMLButtonElement>(null)
   useOrbits(loaded && spot && stage === 'globe' && !sky && !satOpen ? spot : null, engine, setReport, true)
   const above = report?.totals.reduce((a, b) => a + b, 0) ?? 0,
-    where = atHome ? 'you' : (spot?.name ?? 'you'),
-    ready = !!cond && loaded && !noGl
+    count = above ? above.toLocaleString('en') : null,
+    /** Part of the catalogue did not answer, so the count is only a floor. */
+    part = !!report?.missing.length,
+    name = spot?.name ?? 'your city',
+    ready = !!cond && loaded && !noGl,
+    glass = perched && lit && view === 'window'
+  useEffect(() => {
+    if (!glass || wiped) return
+    const t = setInterval(() => (engine.current?.wiped ?? 0) > 0.6 && setWiped(true), 400)
+    return () => clearInterval(t)
+  }, [glass, wiped, engine])
+  useEffect(() => {
+    if (!picking) return
+    if (matchMedia('(pointer: fine)').matches) panel.current?.querySelector('input')?.focus()
+    const off = (e: PointerEvent) => {
+      const at = e.target as Node
+      if (!panel.current?.contains(at) && !asked.current?.contains(at)) setPicking(false)
+    }
+    addEventListener('pointerdown', off)
+    return () => removeEventListener('pointerdown', off)
+  }, [picking])
+  const shut = () => {
+      setPicking(false)
+      setStatus('')
+      asked.current?.focus({ preventScroll: true })
+    },
+    station = pass
+      ? `Space Station ${passHidden ? 'passes' : 'visible'} at ${clock(pass.start, offset)}${passHidden ? ', behind cloud' : ''}`
+      : null
   return (
-    <section className="home front" aria-hidden={sky} inert={sky}>
+    <section
+      className={`home front ${glass ? 'on-glass' : ''} ${up ? 'is-up' : ''} ${noGl ? 'flat' : ''}`}
+      data-seat={view}
+      aria-hidden={sky}
+      inert={sky}
+    >
+      {noGl ? (
+        <img key="flat" className="flat-view" src={`/views/${pic}-${view}.webp`} alt="" width={420} height={520} />
+      ) : (
+        <img key="mist" className="misted" src="/views/meteors-window.webp" alt="" width={420} height={520} />
+      )}
       <header className="top">
         <p className="mark">
           <Mark />
           Sill
         </p>
-        <nav className="acts" aria-label="Do more">
-          {!noGl && !together.id && (
-            <button disabled={!loaded} onClick={leaveOn}>
-              Leave it on
-            </button>
-          )}
-          {!together.id && <button onClick={() => together.open(mine)}>Sit together</button>}
-          <CopyLink link={() => link()} label="Share" />
-        </nav>
+        <OtherModes {...p} />
       </header>
 
-      <div className="say" id="choose">
-        <h1 className={(spot?.name ?? '').length > 12 ? 'long' : ''}>
-          <span className="lead">{lead}</span>{' '}
-          <span className="where" key={spot?.key ?? 'you'}>
-            {spot?.name ?? 'you'}
-          </span>
-        </h1>
-        <ul className="facts" key={`f${spot?.key}`}>
-          {facts.map((f, i) => (
-            <li key={i} className={i ? undefined : 'main'}>
-              {f}
-            </li>
-          ))}
-          {cam && (
-            <li>
-              <button onClick={openSheet}>Real camera, {cam.km} km away</button>
-            </li>
-          )}
-          {!facts.length && <li>{failed ? 'The forecast for this spot did not load. Try another city.' : 'Reading the sky there.'}</li>}
-        </ul>
-
-        <div className="whose">
-          <Search
-            label="Find any city"
-            onPick={(r) => {
-              setStatus('')
-              choose(r.lat, r.lon, r.name, r.country)
-            }}
-          />
-          {atHome || !spot ? (
-            <button
-              onClick={() => {
-                setStatus('Waiting for your permission.')
-                void locate().then(setStatus)
-              }}
-            >
-              Use my location
-            </button>
+      <div className="title" id="choose">
+        <h1 className={name.length > 11 ? 'long' : ''}>
+          {up ? (
+            <>
+              {part && count && <span className="least">At least </span>}
+              <span className="count">{count ?? 'Counting'}</span> <span className="rest-of">satellites above {name}, right now</span>
+            </>
           ) : (
             <>
-              <button onClick={() => settle({ name: spot.name, country: spot.sub, lat: spot.lat, lon: spot.lon })}>Make this my city</button>
-              {home && <button onClick={goHome}>Back to {home.name}</button>}
+              <span className="sr">The sky over </span>
+              <span className="name" key={spot?.key ?? 'you'}>
+                {spot?.name ?? 'Sill'}
+              </span>
             </>
           )}
-          <p className="hint" role="status">
-            {status || (atHome && home?.guessed ? 'Guessed from your clock' : '')}
-          </p>
-        </div>
-
-        <div className={`doors ${(cond?.cloud ?? 0) > 0.7 ? 'dull' : ''}`}>
-          {(['window', 'garden'] as View[]).map((v) => (
-            <button key={v} className={`door ${v}`} disabled={!ready} onClick={() => void enter(v)}>
-              <span className="pic" aria-hidden="true">
-                <img src={`/views/${pic}-${v}.webp`} alt="" width={420} height={520} />
-              </span>
-              <span className="cap">{v === 'garden' ? 'Sit in the garden' : atHome ? 'Look out your window' : 'Look out the window'}</span>
-            </button>
-          ))}
-          <button className="door above" disabled={!spot} aria-expanded={satOpen} onClick={() => setSatOpen(true)}>
-            <span className="pic" aria-hidden="true">
+        </h1>
+        {up && (
+          <>
+            <div className="overhead">
               <Dome report={report} tint={cond ? skyCss(cond.sunAlt, cond.cloud) : '#101e3a'} />
-            </span>
-            <span className="cap">{above ? `${above.toLocaleString('en')} satellites above ${where}` : `Satellites above ${where}`}</span>
-            <small>
-              {pass
-                ? `Space Station ${passHidden ? 'passes' : 'visible'} at ${clock(pass.start, offset)}${passHidden ? ', behind cloud' : ''}`
-                : report === null
-                  ? 'Orbits are not answering'
-                  : above
-                    ? 'Live estimate'
-                    : 'Working out the orbits'}
-            </small>
-          </button>
-        </div>
-        {noGl && (
-          <p className="note">This browser has WebGL turned off, so the globe and skies cannot be drawn. The live readings still work.</p>
+              <ul>
+                {KINDS.map((r, i) =>
+                  report?.totals[i] ? (
+                    <li key={r}>
+                      <b>{report.totals[i].toLocaleString('en')}</b> {r}
+                    </li>
+                  ) : null,
+                )}
+              </ul>
+            </div>
+            <p className="note">
+              {part
+                ? 'Part of the satellite catalogue is not answering, so many more are up there than this.'
+                : station ?? (report === null ? 'The orbit data is not answering.' : 'The circle is your whole sky: straight up in the middle, the horizon at the edge.')}
+            </p>
+            <div className="go">
+              <button className="press" onClick={() => p.setUp(false)}>
+                Back down to the {view === 'garden' ? 'garden' : 'window'}
+              </button>
+              <button className="quiet" aria-expanded={satOpen} onClick={() => p.setSatOpen(true)}>
+                See the list
+              </button>
+            </div>
+          </>
         )}
       </div>
 
-      <div className="shelf">
-        {elsewhere.length > 0 && (
-          <div className="others">
-            <h2>Other windows</h2>
-            <ul>
-              {elsewhere.map(({ row, pic, what }) => (
-                <li key={row.key}>
-                  <button aria-pressed={row.key === spot?.key} onClick={() => setPicked(row)}>
-                    <img src={`/views/${pic}-window.webp`} alt="" width={420} height={520} />
-                    <span>
-                      <b title={row.name}>{row.name}</b>
-                      <small>{what}</small>
-                    </span>
-                  </button>
+      {glass && !wiped && !picking && (
+        <p className="hint" aria-hidden="true">
+          Wipe the glass
+        </p>
+      )}
+
+      {!up && (
+        <div className="ledge">
+          <div className="place">
+            <p className="now">
+              The real sky over <b>{name}</b>, right now
+            </p>
+            <ul className="facts" key={`f${spot?.key}`}>
+              {facts.map((f, i) => (
+                <li key={i} className={i ? undefined : 'main'}>
+                  {f}
                 </li>
               ))}
+              {!facts.length && <li>{failed ? 'The forecast did not load. Try another city.' : 'Reading the sky there.'}</li>}
             </ul>
+            <p className="from">
+              <button ref={asked} aria-expanded={picking} aria-controls="cities" onClick={() => setPicking(!picking)}>
+                Look out from any city
+              </button>
+              {!atHome && home && <button onClick={p.goHome}>Back to {home.name}</button>}
+            </p>
           </div>
-        )}
-        <nav className="planet" aria-label="The planet, live">
-          <h2>The planet, live</h2>
-          <ul>
-            {LENSES.map((l) => (
-              <li key={l.id}>
-                <button onClick={() => explore(l.id)}>
-                  <b>{l.label}</b>
-                  <small title={digest[l.id]}>{digest[l.id]}</small>
+
+          <div className="sit">
+            <div className="flip" data-v={view === 'window' ? 'garden' : 'window'} role="group" aria-label="Where to sit">
+              {SEATS.map(([v, label]) => (
+                <button key={v} aria-pressed={view === v} onClick={() => p.swap(v)}>
+                  {label}
                 </button>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      </div>
+              ))}
+            </div>
+            <button className="press" disabled={!ready} onClick={() => void p.enter(view)}>
+              Sit down
+            </button>
+          </div>
+
+          <button className="lookup" disabled={!spot} onClick={() => (noGl ? p.setSatOpen(true) : p.setUp(true))}>
+            <span>
+              <b>{count ? `${part ? 'At least ' : ''}${count} satellites` : 'Satellites'}</b> above {atHome ? 'you' : name}
+              <small>{station ?? (report === null ? 'Orbits are not answering' : 'Look up')}</small>
+            </span>
+            <span className="eye" aria-hidden="true">
+              <Dome report={report} tint={cond ? skyCss(cond.sunAlt, cond.cloud) : '#101e3a'} />
+            </span>
+          </button>
+        </div>
+      )}
+
+      {picking && !up && (
+        <div
+          className="cities"
+          id="cities"
+          ref={panel}
+          role="dialog"
+          aria-label="Look out from any city"
+          onKeyDown={(e) => e.key === 'Escape' && !e.defaultPrevented && shut()}
+        >
+          <Search
+            label="Type any city on Earth"
+            onPick={(r) => {
+              p.choose(r.lat, r.lon, r.name, r.country)
+              shut()
+            }}
+          />
+          {elsewhere.length > 0 && (
+            <>
+              <h2>Worth a look this minute</h2>
+              <ul>
+                {elsewhere.map(({ row, what }) => (
+                  <li key={row.key}>
+                    <button
+                      aria-pressed={row.key === spot?.key}
+                      onClick={() => {
+                        p.setPicked(row)
+                        shut()
+                      }}
+                    >
+                      <b>{row.name}</b>
+                      <small>{what}</small>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          <div className="mine">
+            {atHome || !spot ? (
+              <button
+                onClick={() => {
+                  setStatus('Waiting for your permission.')
+                  void p.locate().then((s) => (s ? setStatus(s) : shut()))
+                }}
+              >
+                Use my location
+              </button>
+            ) : (
+              <button
+                onClick={() => {
+                  p.settle({ name: spot.name, country: spot.sub, lat: spot.lat, lon: spot.lon })
+                  shut()
+                }}
+              >
+                Make {spot.name} my city
+              </button>
+            )}
+            <span role="status">{status || (atHome && home?.guessed ? `${home.name} is a guess from your clock` : '')}</span>
+          </div>
+        </div>
+      )}
     </section>
   )
 }

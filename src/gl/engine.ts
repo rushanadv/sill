@@ -53,6 +53,7 @@ export async function bytes(url: string) {
 }
 export interface EnterOptions { place: Place; now: Conditions; time: number; mode: Mode; view: View; shower: ShowerNow | null; meteorRate: number }
 export interface EngineInfo { facing: string; facingAz: number; moonUp: boolean; meteorSpeedup: number }
+const placeKey = (o: EnterOptions) => `${o.place.lat.toFixed(2)},${o.place.lon.toFixed(2)}`
 type State = Omit<Conditions, 'time' | 'windDir'> & { time: number }
 
 export class Engine {
@@ -116,6 +117,12 @@ export class Engine {
   private baseFov = 60
   look = { yaw: 0, pitch: 0.24, tYaw: 0, tPitch: 0.24, px: 0, py: 0, tpx: 0, tpy: 0 }
   fx = { veil: 0, dark: 1, adapt: 1, viewMix: 0, tilt: 0 }
+  /** On the first page the visitor stands behind the sill. Sitting down brings them up to it. */
+  private standing = false
+  private stood = ''
+  private trip = 0
+  private told: EngineInfo | null = null
+  private glass = { back: 0, amount: 0, everywhere: 0, ink: 0 }
   private mats: THREE.Matrix3[] = []
   private dead = false
 
@@ -136,12 +143,14 @@ export class Engine {
     }
   }
 
-  async load(onProgress: (p: number) => void) {
+  /** At the window the globe is out of sight, so its pictures can arrive after the first look. */
+  async load(onProgress: (p: number) => void, window = false) {
     const L = new THREE.TextureLoader()
     let n = 0
     const tick = <T,>(p: Promise<T>) => p.then((x) => { onProgress(++n / 5); return x })
+    const picture = (url: string) => { if (!window) return tick(L.loadAsync(url)); const t = new THREE.Texture(); setTimeout(() => L.load(url, (x) => { t.image = x.image; t.needsUpdate = true }), 1200); return Promise.resolve(t) }
     const [day, night, topo, bin] = await Promise.all([
-      tick(L.loadAsync('/tex/earth-day.webp')), tick(L.loadAsync('/tex/earth-night.webp')), tick(L.loadAsync('/tex/earth-topo.webp')),
+      picture('/tex/earth-day.webp'), picture('/tex/earth-night.webp'), picture('/tex/earth-topo.webp'),
       tick(fetch('/tex/stars.bin').then((r) => r.arrayBuffer())),
     ])
     if (this.dead) return
@@ -245,7 +254,7 @@ export class Engine {
     if (this.stars) this.stars.u.uPx.value = Math.max(0.8, this.dpr)
   }
 
-  setData(d: SkyPayload) { this.globe.setData(d) }
+  setData(d: SkyPayload) { this.globe?.setData(d) }
   setMode(m: Mode, lens: Lens) { this.mode = m; this.lens = lens; if (this.globe) { this.globe.mode = m; this.globe.lens = lens } }
   zoomBy(f: number) { const g = this.globe; if (this.scene === 'globe') g.tZoom = clamp(g.tZoom * f, 1, 3.2) }
   get lampOn() { return this.lampT > 0 }
@@ -273,7 +282,8 @@ export class Engine {
     this.look.pitch = this.look.tPitch = o.view === 'garden' ? (this.w < this.h ? 0.29 : 0.25) : 0
     this.applySky(true)
     this.meteorClock = 1.1
-    return { facing: compass(this.facing), facingAz: this.facing, moonUp: mo.alt > 0, meteorSpeedup: this.speedup() }
+    this.stood = placeKey(o)
+    return (this.told = { facing: compass(this.facing), facingAz: this.facing, moonUp: mo.alt > 0, meteorSpeedup: this.speedup() })
   }
 
   /** How many times faster than life meteors fall when the visitor came to see meteors. */
@@ -292,7 +302,75 @@ export class Engine {
 
   setConditions(c: Conditions, rate: number) { this.target = { ...c }; this.meteorRate = rate }
 
+  /** Stand at the sill of a place. The room stays; only what is outside changes. */
+  async stand(o: EnterOptions, name: string) {
+    if (!this.ready) return
+    const fx = this.fx, m = this.glass, still = this.reduced, here = this.scene === 'sky' && this.standing
+    if (here && this.stood === placeKey(o)) { this.setConditions(o.now, o.meteorRate); this.setView(o.view); return }
+    const turn = ++this.trip, family = await this.pen(name)
+    if (turn !== this.trip) return
+    const first = !this.stood
+    this.standing = true
+    gsap.killTweensOf([fx, m, this.globe])
+    fx.tilt = 0; fx.adapt = 1
+    if (still) await gsap.to(fx, { dark: 0, duration: first ? 0 : 0.3 })
+    else if (first) fx.dark = 0
+    else if (here && this.view === 'window') { await gsap.to(m, { amount: 1, everywhere: 1, ink: 0, duration: 0.95, ease: 'sine.inOut' }) }
+    else await gsap.to(fx, { veil: 1, duration: 0.9, ease: 'power2.in' })
+    if (turn !== this.trip) return
+    this.prepare(o)
+    this.scene = 'sky'
+    m.back = 1; m.ink = 1; this.globe.dive = 0
+    const inside = o.view === 'window'
+    this.interior.breath?.dry()
+    this.interior.write(name, family, still)
+    if (still) { fx.veil = 0; m.amount = 0.9; m.everywhere = 0; fx.dark = 0; gsap.to(fx, { dark: 1, duration: 0.5 }); return }
+    if (first) { fx.dark = 0; gsap.to(fx, { dark: 1, duration: 1.8, ease: 'sine.out' }) }
+    m.amount = 1; m.everywhere = inside ? 1 : 0
+    gsap.to(fx, { veil: 0, duration: 1.4, ease: 'power2.out' })
+    gsap.to(m, { everywhere: 0, amount: 0.88, duration: 3.4, delay: first ? 1.5 : 1.0, ease: 'sine.inOut' })
+  }
+  /** Breathes on the glass as soon as another city is asked for, while its forecast is on the way. */
+  breathe() {
+    if (this.scene !== 'sky' || !this.standing || this.reduced || this.view !== 'window') return
+    gsap.killTweensOf(this.glass)
+    gsap.to(this.glass, { amount: 1, everywhere: 1, ink: 0, duration: 0.95, ease: 'sine.inOut' })
+  }
+  /** Leave the ground for the globe, looking up on the way. */
+  async rise() {
+    this.trip++
+    if (!this.standing) return
+    this.standing = false
+    await this.leave()
+  }
+  /** Something else takes over the sky, so the glass is wiped clean. */
+  away() {
+    this.trip++; this.standing = false
+    gsap.killTweensOf([this.fx, this.glass])
+    Object.assign(this.glass, { back: 0, amount: 0, everywhere: 0, ink: 0 }); Object.assign(this.fx, { veil: 0, dark: 1, tilt: 0, adapt: 1 })
+  }
+  private async pen(name: string) {
+    const family = getComputedStyle(document.body).getPropertyValue('--hand') || 'cursive'
+    await Promise.race([document.fonts.load(`400 80px ${family}`, name).catch(() => {}), new Promise((f) => setTimeout(f, 2500))])
+    return family
+  }
+  /** How much the visitor has wiped, so the page can stop suggesting it. */
+  get wiped() { return this.interior?.breath?.wiped ?? 0 }
+  /** Sit down at the sill, or get up again. */
+  private seat(down: boolean) {
+    const m = this.glass, d = this.reduced ? 0 : 2.2
+    gsap.killTweensOf(m)
+    gsap.to(m, { back: down ? 0 : 1, duration: d, ease: 'power3.inOut' })
+    gsap.to(m, { amount: down ? 0 : 0.88, ink: down ? 0 : 1, everywhere: 0, duration: d * 0.8, ease: 'sine.inOut' })
+  }
+
   async enter(o: EnterOptions): Promise<EngineInfo> {
+    if (this.standing && this.scene === 'sky' && this.told && this.stood === placeKey(o)) {
+      this.setView(o.view); this.setConditions(o.now, o.meteorRate); this.seat(true)
+      await new Promise((f) => setTimeout(f, this.reduced ? 0 : 900))
+      return this.told
+    }
+    this.trip++; this.standing = false; Object.assign(this.glass, { back: 0, amount: 0, everywhere: 0, ink: 0 })
     const g = this.globe, fx = this.fx
     g.focus = { lat: o.place.lat, lon: o.place.lon }; g.face(o.place.lat, o.place.lon)
     const quick = this.reduced
@@ -316,6 +394,7 @@ export class Engine {
   }
 
   async leave() {
+    if (this.standing) { this.seat(false); return }
     const fx = this.fx, g = this.globe
     gsap.killTweensOf([fx, g])
     if (this.reduced) { await gsap.to(fx, { dark: 0, duration: 0.3 }); this.scene = 'globe'; g.dive = 0; fx.veil = 0; gsap.to(fx, { dark: 1, duration: 0.4 }); return }
@@ -337,6 +416,7 @@ export class Engine {
   }
 
   drag(dx: number, dy: number) {
+    if (this.scene === 'sky' && this.standing && this.glass.back > 0.5 && this.view === 'window') return
     if (this.scene === 'globe') { const k = 0.0042 / Math.pow(this.globe.zoom, 0.8); this.globe.tYaw += dx * k; this.globe.tPitch = clamp(this.globe.tPitch + dy * k, -1.45, 1.45); return }
     const k = (this.view === 'garden' ? 0.0021 : 0.0007), l = this.look
     this.chase = false
@@ -344,7 +424,10 @@ export class Engine {
     if (this.view === 'garden') l.tPitch = clamp(l.tPitch, -0.18, 1.35)
     else { l.tYaw = clamp(l.tYaw, -0.20, 0.20); l.tPitch = clamp(l.tPitch, -0.10, 0.12) }
   }
-  pointer(x: number, y: number) { this.look.tpx = x; this.look.tpy = y }
+  pointer(x: number, y: number) {
+    this.look.tpx = x; this.look.tpy = y
+    if (this.scene === 'sky' && this.view === 'window' && this.glass.amount > 0.3) this.interior.touch(x, y)
+  }
 
   private applySky(snap = false) {
     const S = this.S, c = this.cur, { lat, lon } = this.place
@@ -562,6 +645,7 @@ export class Engine {
     const sc = new THREE.Color(am.x + ky.x * 0.25, am.y + ky.y * 0.25, am.z + ky.z * 0.25), pow = Math.max(sc.r, sc.g, sc.b); sc.multiplyScalar(1 / Math.max(pow, 1e-4))
     const c = this.cur
     this.interior.real = this.realWindow
+    this.interior.back = this.glass.back; Object.assign(this.interior.mist, { amount: this.glass.amount, everywhere: this.glass.everywhere, ink: this.glass.ink })
     this.interior.update(dt, this.time, { rain: c.rain, snow: c.snow, temp: c.temp, lamp, skyCol: sc, skyPow: pow, look: { x: L.px, y: L.py }, pitch: L.pitch + L.py * 0.006 + fx.tilt * 0.4, yaw: L.yaw - L.px * 0.012, fogged: clamp(ss(10 - c.temp, 0, 22) * 0.26 + (c.rain > 0.05 ? 0.34 : 0), 0, 0.62) })
     R.setRenderTarget(this.rtIn); R.setClearColor(0, 1); R.clear(); R.render(this.interior.scene, this.interior.camera)
     return this.rtIn

@@ -41,6 +41,7 @@ export function Seat({
   together,
   link,
   mine,
+  front,
 }: Screens['Seat']) {
   const led = together.led,
     alone = !together.state && !together.invite
@@ -54,7 +55,7 @@ export function Seat({
             ) : (
               <button className="plain" onClick={() => void leave()}>
                 <Arrow />
-                Back to the globe
+                {front ? 'Get up' : 'Back to the globe'}
               </button>
             )}
             <div className="tools">

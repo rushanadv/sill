@@ -71,6 +71,9 @@ function useWindow(first: SkyPayload | null) {
   const [opened, setOpened] = useState(true),
     [home, setHome] = useState<HomeCity | null>(null),
     front = opened && !together.led && !together.invite
+  /** Looking up from the first page, at the globe and what circles it. */
+  const [aloft, setAloft] = useState(false),
+    [lit, setLit] = useState(false)
   const [tuned, setTuned] = useState<Scene['radio']>(null)
   const onGlobe = useRef(true)
   onGlobe.current = stage === 'globe'
@@ -115,6 +118,7 @@ function useWindow(first: SkyPayload | null) {
     toggleSound,
     info,
     enter,
+    stand,
     leave,
     swap,
     at,
@@ -137,7 +141,9 @@ function useWindow(first: SkyPayload | null) {
         }
         engine.current = e
         e.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-        await Promise.all([e.load(() => {}), Promise.race([sky, new Promise((f) => setTimeout(f, 6000))])])
+        const window1 = location.hash.length < 2
+        await Promise.all([e.load(() => {}, window1), window1 ? null : Promise.race([sky, new Promise((f) => setTimeout(f, 6000))])])
+        if (window1) void sky?.then(() => !dead && live.current.feeds.sky?.ovation && e.setData(live.current.feeds.sky))
         if (dead) return
         const L = live.current
         if (L.feeds.sky?.ovation) e.setData(L.feeds.sky)
@@ -178,6 +184,21 @@ function useWindow(first: SkyPayload | null) {
   useEffect(() => {
     engine.current?.setMode(ranked, lens)
   }, [ranked, lens, loaded])
+  const perched = front && !aloft && !ambient && loaded && !noGl && stage === 'globe',
+    minute = Math.floor(now / 60000)
+  useEffect(() => {
+    const e = engine.current
+    if (!loaded || noGl || ambient || stage !== 'globe' || !e) return
+    if (!front || aloft || cast === 'error') {
+      setLit(true)
+      void e.rise()
+    } else if (!cond) {
+      if (spot) e.breathe()
+    } else {
+      stand()
+      setLit(true)
+    }
+  }, [loaded, noGl, ambient, stage, front, aloft, cast, spot?.key, cond, view, minute]) // eslint-disable-line
   const times = MODES[lens].times(feeds, topic)
   const seen = hover ?? moment
   const indexAt = useCallback((t: number | null, ts: number[]) => {
@@ -383,7 +404,7 @@ function useWindow(first: SkyPayload | null) {
       const x = (e.clientX / innerWidth) * 2 - 1,
         y = -((e.clientY / innerHeight) * 2 - 1)
       if (stage === 'sky' && together.me && engine.current?.onLantern(together.me.seat, x, y)) together.glow()
-      if (stage !== 'globe' || together.led) return
+      if (stage !== 'globe' || together.led || perched) return
       const h = engine.current?.globe?.pick(x, y)
       if (h) choose(h.lat, h.lon)
     }
@@ -427,6 +448,7 @@ function useWindow(first: SkyPayload | null) {
     go('sky')
     setTopics((q) => ({ ...q, sky: FIRST.sky }))
     setJourney(undefined)
+    setAloft(false)
     setPicked(home ? rowOf(home) : null)
     setOpened(true)
   }
@@ -447,9 +469,9 @@ function useWindow(first: SkyPayload | null) {
     [],
   )
   const pins = useMemo(() => {
-    const l = front ? elsewhere.map((e) => e.row) : rows.slice(0, 5)
+    const l = front ? [] : rows.slice(0, 5)
     return spot && !l.some((p) => p.key === spot.key) ? [spot, ...l.slice(0, 4)] : l
-  }, [rows, spot, front, elsewhere])
+  }, [rows, spot, front])
   // closing the sheet hands focus back to whatever opened it
   const opener = useRef<HTMLElement | null>(null),
     openSheet = (e: { currentTarget: HTMLElement }) => {
@@ -932,14 +954,26 @@ function useWindow(first: SkyPayload | null) {
       link,
       leaveOn: () => {
         setSatOpen(false)
+        setAloft(false)
+        engine.current?.away()
         setJourney('best')
         setAmbient(true)
         void document.documentElement.requestFullscreen?.().catch(() => {})
       },
       ended: () => setJourney(undefined),
       goHome: () => home && setPicked(rowOf(home)),
+      view,
+      swap,
+      perched,
+      lit: lit || noGl,
+      up: aloft,
+      setUp: (v: boolean) => {
+        setSatOpen(false)
+        setAloft(v)
+      },
     },
     Seat: {
+      front,
       idle,
       sky,
       spot,
@@ -999,7 +1033,7 @@ export function App({ first }: { first: SkyPayload | null }) {
       led={together.led}
     >
       <main
-        className={`app ${ambient ? 'ambient' : ''} ${loaded ? 'is-loaded' : ''} stage-${stage} ${screens.Seat.idle ? 'is-idle' : ''} ${noGl ? 'no-gl' : ''} ${sheet ? 'has-sheet' : ''}`}
+        className={`app ${ambient ? 'ambient' : ''} ${loaded ? 'is-loaded' : ''} stage-${stage} ${screens.Seat.idle ? 'is-idle' : ''} ${noGl ? 'no-gl' : ''} ${front && !screens.Landing.lit ? 'is-dark' : ''} ${screens.Landing.perched ? 'is-perched' : ''} ${sheet ? 'has-sheet' : ''}`}
         data-lens={lens}
         data-mode={mode}
         data-view={view}
